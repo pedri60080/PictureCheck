@@ -4,12 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#5b3fd6">
-  <meta name="robots" content="noindex">
-  <title>PictureCheck: zie het, schiet het, pink erbij!</title>
-  <meta name="description" content="Het fotospel voor vrienden, familie en collega's. Eén woord, en de jacht is open. Vergeet je pink niet!">
+  <title>PictureCheck: het gratis fotospel voor vrienden en familie</title>
+  <meta name="description" content="Het gratis fotospel voor vrienden, familie en collega's. Kies een woord, zoek het op en maak de foto met je pink in beeld. Zonder account en zonder app store.">
   <meta name="apple-mobile-web-app-title" content="PictureCheck">
-  <meta property="og:title" content="PictureCheck">
-  <meta property="og:description" content="Het fotospel voor vrienden, familie en collega's. Eén woord, en de jacht is open. Vergeet je pink niet!">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="nl_NL">
+  <meta property="og:title" content="PictureCheck: zie het, schiet het, pink erbij!">
+  <meta property="og:description" content="Het gratis fotospel voor vrienden, familie en collega's. Kies een woord, zoek het op en maak de foto met je pink in beeld. Zonder account en zonder app store.">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -17,7 +18,19 @@
 </head>
 <body>
   <header><a href="#/"><img src="/icon.svg" alt="" width="36" height="36"><span>PictureCheck</span></a></header>
-  <main id="app"></main>
+  <main id="app">
+    <noscript>
+      <h1>PictureCheck: het fotospel met je pink</h1>
+      <p>Het gratis fotospel voor vrienden, familie en collega's. Eén woord, en de jacht is open.</p>
+      <h2>Zo werkt het</h2>
+      <ol>
+        <li>Kies een woord, van een pen tot een zwarte zwaan.</li>
+        <li>Zoek het op en maak de foto, met je pink in beeld.</li>
+        <li>Laat de groep stemmen. De winnaar krijgt de punten en kiest het volgende woord.</li>
+      </ol>
+      <p>Zet JavaScript aan om te spelen.</p>
+    </noscript>
+  </main>
   <div id="toast" role="status" hidden></div>
   <script type="module" src="/app.js"></script>
 </body>

@@ -12,7 +12,7 @@ const VERSION = process.env.APP_VERSION || "dev";
 const PUBLIC = join(import.meta.dirname, "../public");
 const TYPES = {
   ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".png": "image/png", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json",
+  ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json",
 };
 
 const env = { ...process.env, DB: openDatabase(DATA_DIR), PHOTOS: openPhotos(join(DATA_DIR, "photos")) };
@@ -21,6 +21,18 @@ const ctx = { waitUntil: (promise) => promise.catch((e) => console.error(e)) };
 // Alleen deze vaste bestanden zijn op te vragen.
 const files = new Map(readdirSync(PUBLIC).filter((name) => TYPES[extname(name)])
   .map((name) => [`/${name}`, { body: readFileSync(join(PUBLIC, name)), type: TYPES[extname(name)] }]));
+// Zoekmachines en gedeelde links hebben het volledige adres nodig.
+if (process.env.PUBLIC_URL) {
+  const url = new URL("/", process.env.PUBLIC_URL).href;
+  const page = files.get("/index.html");
+  page.body = Buffer.from(page.body.toString().replace("</head>", `  <link rel="canonical" href="${url}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:image" content="${url}delen.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+</head>`));
+}
 files.set("/", files.get("/index.html"));
 // Dezelfde beveiligingsheaders als op Cloudflare.
 const headers = Object.fromEntries(readFileSync(join(PUBLIC, "_headers"), "utf8").split("\n")

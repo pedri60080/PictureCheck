@@ -150,7 +150,7 @@ const steps = () => h("ol", { class: "steps" }, [
 // De voorpagina: je eigen groepen bovenaan, daaronder het spel in het kort.
 async function home() {
   const gen = generation;
-  const [mine, open] = await Promise.all([api("/mine"), api("/public")]);
+  const [mine, open] = await Promise.all([api("/mine"), api("/public").catch(() => [])]); // zoekmachines mogen /public niet lezen
   if (gen !== generation) return;
   const others = open.filter((g) => !mine.some((m) => m.id === g.id));
   app.replaceChildren(h("div", { class: "home" },
