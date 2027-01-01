@@ -1,0 +1,3 @@
+# De voorpagina mag in zoekmachines; namen van open groepen niet.
+User-agent: *
+Disallow: /api/public

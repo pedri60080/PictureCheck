@@ -26,7 +26,7 @@ const onNode = process.argv[2] === "node";
 const state = onNode ? mkdtempSync(join(tmpdir(), "picturecheck-")) : ".wrangler/test";
 if (!onNode) rmSync(state, { recursive: true, force: true });
 const server = onNode
-  ? spawn("node", ["server/index.js"], { stdio: "inherit", detached: true, env: { ...process.env, PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9", CAMERA_REQUIRED: "false" } })
+  ? spawn("node", ["server/index.js"], { stdio: "inherit", detached: true, env: { ...process.env, PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9", CAMERA_REQUIRED: "false", PUBLIC_URL: "https://voorbeeld.test" } })
   : spawn("npx", ["wrangler", "dev", "--port", "8799", "--persist-to", state, "--test-scheduled"], { stdio: "ignore", detached: true });
 const base = "http://127.0.0.1:8799";
 
@@ -202,6 +202,12 @@ try {
   assert.equal((await rename(bob, "Bobbie")).status, 200);
   assert.ok((await state2()).players.some((p) => p.name === "Bobbie"));
 
+  // Zoekmachines: de voorpagina wel, de lijst met open groepen niet.
+  assert.doesNotMatch(await (await fetch(base)).text(), /noindex/);
+  const robots = await fetch(`${base}/robots.txt`);
+  assert.match(robots.headers.get("content-type"), /^text\/plain/);
+  assert.match(await robots.text(), /Disallow: \/api\/public/);
+
   // Dagmaximum: 3 groepen per IP-adres.
   const codes = [];
   for (let i = 0; i < 4; i++) codes.push((await call(anna, "POST", "/groups", { name: "x", player: "A" }, "9.9.9.9")).status);
@@ -212,6 +218,9 @@ try {
     assert.equal((await call(bob, "POST", `${url}/photos`, new Uint8Array(900_000))).status, 413);
     const page = await fetch(base);
     assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
+    const html = await page.text();
+    assert.match(html, /rel="canonical" href="https:\/\/voorbeeld\.test\/"/);
+    assert.match(html, /og:image" content="https:\/\/voorbeeld\.test\/delen\.png"/);
     assert.equal((await fetch(`${base}/_headers`)).status, 404);
   } else assert.equal((await fetch(`${base}/__scheduled?cron=*`)).status, 200);
   assert.equal((await call(anna, "DELETE", url)).status, 200);

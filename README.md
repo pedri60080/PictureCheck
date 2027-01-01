@@ -37,6 +37,12 @@ Zonder de Turnstile-waarden werkt de app, maar staat de botcontrole **uit**.
 
 Standaard kan een speler alleen een foto insturen via de camera in de app. Met de variabele `CAMERA_REQUIRED=false` verschijnt ook de knop **Kies een foto** voor een bestaande foto. Dat is bedoeld voor de testfase.
 
+## Vindbaar in zoekmachines
+
+De voorpagina mag in zoekmachines. Groepen hebben geen eigen adres dat een zoekmachine ziet (alles achter `#` valt weg) en foto's zijn alleen voor leden. `robots.txt` sluit de lijst met open groepen uit.
+
+Zet bij de Docker-versie `PUBLIC_URL=https://jouw.adres` voor het vaste adres en het plaatje bij gedeelde links.
+
 ## Draaien met Docker
 
     docker build -f docker/Dockerfile -t picturecheck .
