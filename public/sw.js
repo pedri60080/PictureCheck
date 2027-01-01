@@ -1,7 +1,7 @@
 self.addEventListener("push", (event) => {
   const data = event.data?.json() ?? {};
   event.waitUntil(self.registration.showNotification(data.title || "PictureCheck", {
-    body: data.body, icon: "/icon-192.png", tag: data.group, renotify: !!data.group, data,
+    body: data.body, icon: "/icon-192.png", tag: data.tag, renotify: !!data.tag, data,
   }));
 });
 self.addEventListener("notificationclick", (event) => {

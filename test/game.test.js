@@ -77,6 +77,22 @@ try {
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
 
+  // Reacties: ook na afloop, alleen voor leden, verwijderen door de schrijver of de spelleider.
+  const talk = `${url}/words/${done.history[0].id}/comments`;
+  assert.equal((await call(bob, "POST", talk, { text: " Mooie   zwaan! " })).status, 201);
+  const fromCas = (await call(cas, "POST", talk, { text: "Dank je" })).body.id;
+  const list = (await call(anna, "GET", talk)).body;
+  assert.deepEqual(list.map((c) => [c.name, c.text]), [["Bob", "Mooie zwaan!"], ["Cas", "Dank je"]]);
+  assert.equal((await call(anna, "GET", url)).body.history[0].comments, 2);
+  assert.equal((await call(randomUUID(), "GET", talk)).status, 403);
+  assert.equal((await call(bob, "POST", talk, { text: "x".repeat(301) })).status, 400);
+  assert.equal((await call(bob, "POST", talk, { text: " " })).status, 400);
+  assert.equal((await call(bob, "POST", `${url}/words/${randomUUID()}/comments`, { text: "hoi" })).status, 404);
+  assert.equal((await call(bob, "DELETE", `${url}/comments/${fromCas}`)).status, 403);
+  assert.equal((await call(anna, "DELETE", `${url}/comments/${fromCas}`)).status, 200);
+  assert.equal((await call(bob, "DELETE", `${url}/comments/${list[0].id}`)).status, 200);
+  assert.deepEqual((await call(anna, "GET", talk)).body, []);
+
   // Dagmaximum: 3 groepen per IP-adres.
   const codes = [];
   for (let i = 0; i < 4; i++) codes.push((await call(anna, "POST", "/groups", { name: "x", player: "A" }, "9.9.9.9")).status);

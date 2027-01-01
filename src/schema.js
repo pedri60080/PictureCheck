@@ -19,6 +19,9 @@ const STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS photos_word ON photos (word_id, created)`,
   `CREATE TABLE IF NOT EXISTS votes (photo_id TEXT NOT NULL, player_id TEXT NOT NULL, up INTEGER NOT NULL,
      PRIMARY KEY (photo_id, player_id))`,
+  `CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word_id TEXT NOT NULL,
+     player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)`,
 ];
 
 let ready;

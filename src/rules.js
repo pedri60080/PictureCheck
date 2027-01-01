@@ -13,12 +13,14 @@ export const PHOTO_TTL = 30 * DAY;
 export const MAX_PLAYERS = 30;
 export const MAX_REQUESTS = 20;
 export const MAX_PHOTO_BYTES = 800_000;
+export const MAX_COMMENT = 300; // tekens
 
 export const LIMITS = {
   createPerIp: 3,
   createGlobal: 200,
   joinPerIp: 20,
   photosPerPlayer: 60,
+  commentsPerPlayer: 200,
 };
 
 export function pointsFor(elapsed) {

@@ -14,6 +14,8 @@ if (!token) store.set("pc_token", (token = newToken()));
 
 let config, timer, shown = "", generation = 0, installPrompt;
 const images = new Map();
+const threads = new Map(); // laatst opgehaalde reacties per woord
+const openThreads = new Set(); // eerdere woorden waarvan de reacties openstaan
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
 
 async function api(path, { method = "GET", json, photo } = {}) {
@@ -63,6 +65,7 @@ const duration = (ms) => {
   const m = Math.max(0, Math.ceil(ms / 60000));
   return m >= 60 ? `${Math.floor(m / 60)} u ${m % 60} min` : `${m} min`;
 };
+const when = (ms) => new Date(ms).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 async function share(url, title) {
   if (navigator.share) return navigator.share({ title, url }).catch(() => {});
   await navigator.clipboard.writeText(url);
@@ -136,8 +139,8 @@ async function groupPage(id) {
   if (gen !== generation) return;
   // Niet opnieuw tekenen als er niets veranderd is of iemand aan het typen is.
   const snapshot = JSON.stringify({ ...data, now: data.word ? Math.floor(data.now / 60000) : 0 });
-  const typing = app.querySelector("input[type=text]");
-  if (snapshot === shown || (shown && typing?.value)) return;
+  const typing = [...app.querySelectorAll("input[type=text]")].some((el) => el.value);
+  if (snapshot === shown || (shown && typing)) return;
   shown = snapshot;
   render(id, data);
 }
@@ -166,6 +169,23 @@ function render(id, data) {
   const sendPhoto = (blob) => act("/photos", { method: "POST", photo: blob });
   const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
     picker.files[0] && run(async () => sendPhoto(await fileToJpeg(picker.files[0]))) });
+  const thread = (wordId) => {
+    const list = h("div");
+    const draw = () => list.replaceChildren(...(threads.get(wordId) ?? []).map((c) => h("div", { class: "comment" },
+      h("p", {}, h("strong", {}, c.name), h("span", { class: "muted" }, ` ${when(c.created)}`), h("br"), c.text),
+      (c.playerId === me.id || me.isHost) && h("button", { class: "small plain", "aria-label": `Verwijder reactie van ${c.name}`, onclick: () => {
+        if (confirm("Deze reactie verwijderen?")) act(`/comments/${c.id}`, { method: "DELETE" });
+      } }, "✕"))));
+    draw();
+    api(`/groups/${id}/words/${wordId}/comments`).then((found) => { threads.set(wordId, found); draw(); }, () => {});
+    const input = field("Schrijf een reactie", 300);
+    return h("div", { class: "thread" }, list, form("Plaats reactie", async () => {
+      await api(`/groups/${id}/words/${wordId}/comments`, { method: "POST", json: { text: input.value } });
+      input.value = "";
+      shown = "";
+      await refresh();
+    }, input));
+  };
   const parts = [h("h1", {}, group.name)];
 
   if (requests.length) parts.push(section("Willen meedoen", requests.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
@@ -207,6 +227,8 @@ function render(id, data) {
               h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`))]));
   }
 
+  if (word) parts.push(section(`Reacties op "${word.word}"`, thread(word.id)));
+
   parts.push(section("Stand", players.map((p, i) => h("div", { class: "row" },
     h("span", {}, `${i + 1}. ${p.name}${p.id === group.hostId ? " ★" : ""}${p.id === me.id ? " (jij)" : ""}`),
     h("div", { class: "actions" }, h("strong", {}, `${p.score}`),
@@ -221,9 +243,15 @@ function render(id, data) {
       me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
     installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm")));
 
-  if (history.length) parts.push(section("Eerdere woorden", history.map((w) => h("div", { class: "row" },
+  if (history.length) parts.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row" },
     h("span", {}, w.word, h("br"), h("span", { class: "muted" }, w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}` : "niet gehaald")),
-    w.photoId && image(id, w.photoId, "thumb")))));
+    h("div", { class: "actions" },
+      h("button", { class: "small plain", "aria-label": `Reacties op ${w.word}: ${w.comments}`, "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
+        if (!openThreads.delete(w.id)) openThreads.add(w.id);
+        render(id, data);
+      } }, `💬 ${w.comments}`),
+      w.photoId && image(id, w.photoId, "thumb"))),
+    openThreads.has(w.id) && thread(w.id)]).flat()));
 
   if (me.isHost) parts.push(h("button", { class: "big plain", onclick: () => {
     if (confirm("Groep met alle foto's en punten verwijderen?"))
