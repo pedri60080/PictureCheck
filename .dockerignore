@@ -1,6 +1,10 @@
 .git
 **/node_modules
-.wrangler
-.dev.vars
+**/.angular
+**/dist
+**/bin
+**/obj
+backend/publish
+backend/src/PictureCheck.Tests
 data
 test

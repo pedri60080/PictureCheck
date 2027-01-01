@@ -1,0 +1,165 @@
+// Wat de API teruggeeft; zie GroupViews.cs. Momenten zijn Unix-milliseconden. Een onderwerp heet hier "word".
+
+export interface Config {
+  turnstile: string | null;
+  vapid: string;
+  cameraRequired: boolean;
+  mail: boolean;
+}
+
+export interface Account {
+  email: string | null;
+  name: string | null;
+}
+
+export interface MyGroup {
+  id: string;
+  name: string;
+  status: 'active' | 'pending';
+  word: string | null;
+}
+
+export interface OpenGroup {
+  id: string;
+  name: string;
+  players: number;
+}
+
+export interface Invite {
+  name: string;
+  isPublic: boolean;
+  status: 'active' | 'pending' | 'removed' | 'left' | null;
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  score: number;
+  wins: number;
+}
+
+export interface Vote {
+  playerId: string;
+  up: boolean;
+}
+
+export type JudgedStatus = 'approved' | 'rejected' | 'fake';
+
+export interface CurrentWord {
+  id: string;
+  word: string;
+  comments: number;
+  chosenBy: string;
+  created: number;
+  expires: number;
+  points: number;
+  bonus: number;
+  tooHard: number;
+  next: { at: number; points: number } | null;
+  nights: [number, number][];
+  blocked: number | null;
+  attemptsLeft: number;
+  rejectedPenalty: number;
+  held: string | null;
+  refusalsNeeded: number;
+  refusals: number;
+  myRefusal: boolean;
+  refusers: string[] | null;
+  canRefuse: boolean;
+  canSubmit: boolean;
+}
+
+/** Wat nodig is om een foto als fake te melden. */
+export interface Reportable {
+  reports: number;
+  myReport: boolean;
+  reporters: string[] | null;
+  penalty: number | null;
+}
+
+export interface PendingPhoto extends Reportable {
+  id: string;
+  playerId: string;
+  created: number;
+  inReview: boolean;
+  up: number;
+  down: number;
+  votes: Vote[];
+  myVote: boolean | null;
+}
+
+export interface Attempt {
+  id: string;
+  playerId: string;
+  status: JudgedStatus;
+  votes: Vote[];
+  reporters: string[];
+}
+
+export interface PastWord extends Reportable {
+  id: string;
+  word: string;
+  status: 'won' | 'fake' | 'refused' | 'expired';
+  winnerId: string | null;
+  points: number | null;
+  chosenBy: string;
+  chooserPoints: number | null;
+  photoId: string | null;
+  comments: number;
+  refusers: string[] | null;
+  canReport: boolean;
+}
+
+export interface GroupState {
+  now: number;
+  reportsNeeded: number;
+  group: { id: string; name: string; isPublic: boolean; hostId: string; pickerId: string };
+  me: { id: string; isHost: boolean; push: boolean; email: string | null };
+  canChoose: boolean;
+  race: { why: 'refused' | 'expired' | 'late'; word?: string } | null;
+  anyoneAt: number | null;
+  night: number | null;
+  goal: number;
+  champion: { id: string; name: string; points: number } | null;
+  word: CurrentWord | null;
+  players: Player[];
+  requests: Player[];
+  photos: PendingPhoto[];
+  attempts: Attempt[];
+  history: PastWord[];
+}
+
+export interface Comment {
+  id: string;
+  text: string;
+  created: number;
+  playerId: string;
+  name: string;
+}
+
+export interface Miss {
+  id: string;
+  status: 'rejected' | 'fake';
+  name: string;
+  created: number;
+  votes: Vote[];
+  reporters: string[];
+}
+
+export interface ChatWord {
+  id: string;
+  word: string;
+  created: number;
+  status: 'open' | PastWord['status'];
+  points: number | null;
+  photoId: string | null;
+  chosenBy: string | null;
+  winner: string | null;
+  comments: Comment[];
+  misses: Miss[];
+}
+
+export interface Chat {
+  more: boolean;
+  words: ChatWord[];
+}

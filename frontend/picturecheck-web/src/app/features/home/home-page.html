@@ -1,0 +1,122 @@
+@if (error(); as message) {
+  <app-load-error [message]="message" />
+} @else if (data(); as home) {
+  <div class="home">
+    @if (home.mine.length) {
+      <section>
+        <h2>{{ language.t('home.mine') }}</h2>
+        @for (group of home.mine; track group.id) {
+          <div class="row">
+            <a [routerLink]="['/g', group.id]">{{ group.name }}</a>
+            <span class="muted now">{{
+              group.status === 'pending'
+                ? language.t('home.pending')
+                : (group.word ?? language.t('home.noWord'))
+            }}</span>
+          </div>
+        }
+      </section>
+    }
+    <div class="promo">
+      <div>
+        <h1>{{ language.t('home.head1') }}<br />{{ language.t('home.head2') }}</h1>
+        <p>{{ language.t('home.intro') }}</p>
+        <app-reveal [label]="language.t('home.start')" kind="sun">
+          <ng-template><app-new-group [siteKey]="home.config.turnstile" /></ng-template>
+        </app-reveal>
+        <p class="small">{{ language.t('home.free') }}</p>
+      </div>
+      <figure>
+        <img src="/voorbeeld.svg" [alt]="language.t('home.exampleAlt')" width="400" height="260" />
+        <figcaption>
+          <strong>{{ language.t('home.exampleWord') }}</strong>
+          <span>👍 4</span>
+          <span class="points">+41</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <h2>{{ language.t('home.how') }}</h2>
+    <ol class="steps">
+      @for (step of steps; track step.title) {
+        <li>
+          <span class="icon" aria-hidden="true">{{ step.icon }}</span>
+          <h3>{{ language.t(step.title) }}</h3>
+          <p>{{ language.t(step.text) }}</p>
+        </li>
+      }
+    </ol>
+
+    <!-- Een regel is één regel hoog; tik erop voor de uitleg. Door de gelijke naam staat er steeds één open. -->
+    <section class="rules">
+      <details name="rule">
+        <summary>{{ language.t('home.hold') }}</summary>
+        <p>{{ language.t('home.holdText') }}</p>
+        <div class="bars" role="img" [attr.aria-label]="language.t('home.bars')">
+          @for (bar of bars; track bar.size) {
+            <div>
+              <strong>{{ bar.points }}</strong>
+              <span [class]="'bar ' + bar.size"></span>
+              <span class="muted">{{
+                bar.hours ? language.t('home.hours', { n: bar.hours }) : language.t('home.now')
+              }}</span>
+            </div>
+          }
+        </div>
+      </details>
+      @for (rule of rules; track rule.title) {
+        <details name="rule">
+          <summary>{{ language.t(rule.title) }}</summary>
+          <p>{{ language.t(rule.text) }}</p>
+        </details>
+      }
+    </section>
+
+    <app-reveal [label]="language.t('home.start')">
+      <ng-template><app-new-group [siteKey]="home.config.turnstile" /></ng-template>
+    </app-reveal>
+
+    @if (home.open.length) {
+      <section>
+        <h2>{{ language.t('home.open') }}</h2>
+        @for (group of home.open; track group.id) {
+          <div class="row">
+            <a [routerLink]="['/g', group.id]">{{ group.name }}</a>
+            <span class="muted">{{ language.tn('home.players', group.players) }}</span>
+          </div>
+        }
+      </section>
+    }
+
+    @if (device.canInstall) {
+      <app-reveal
+        [label]="language.t('install.button')"
+        kind="plain"
+        [closeLabel]="language.t('close')"
+      >
+        <ng-template>
+          <app-install-help
+            [playing]="home.mine.length > 0"
+            [loggedIn]="!!email()"
+            [accounts]="home.config.mail"
+          />
+        </ng-template>
+      </app-reveal>
+    }
+
+    @if (home.config.mail && !email()) {
+      @if (login.codeFor()) {
+        <section><app-login /></section>
+      } @else {
+        <app-reveal
+          [label]="language.t(home.mine.length ? 'account.save' : 'account.login')"
+          kind="plain"
+        >
+          <ng-template><app-login /></ng-template>
+        </app-reveal>
+      }
+    }
+  </div>
+} @else {
+  <p class="muted center">{{ language.t('loading') }}</p>
+}

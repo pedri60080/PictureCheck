@@ -1,0 +1,93 @@
+@let w = word();
+@let timeLeft = language.duration(store.playTimeUntil(w.expires));
+
+<section class="hero" [class.compact]="judging()">
+  <p class="muted center">
+    {{ language.t('word.chosenBy', { name: store.nameOf(w.chosenBy) }) }}
+  </p>
+  <p class="word">{{ w.word }}</p>
+
+  @if (!store.open()) {
+    <p class="muted center">{{ language.t('word.over') }}</p>
+  } @else if (!judging()) {
+    <div class="stats">
+      <p>
+        <strong>{{ w.points }}</strong>{{ language.tn('word.worth', w.points) }}
+      </p>
+      <p>
+        <strong>{{ timeLeft }}</strong>{{
+          language.t('word.left', { time: language.when(w.expires) })
+        }}
+      </p>
+    </div>
+    <p class="muted center">
+      @if (w.next; as next) {
+        {{ language.t('word.next', { n: next.points })
+        }}<span class="ticking">{{ language.countdown(store.playTimeUntil(next.at)) }}</span>
+      } @else {
+        {{ language.t('word.max') }}
+      }
+    </p>
+  } @else if (w.canSubmit || w.held) {
+    <p class="muted center">
+      {{ language.t('word.canStill', { points: language.tn('points', w.points) })
+      }}<strong>{{ timeLeft }}</strong>
+    </p>
+  }
+
+  @if (w.canSubmit) {
+    <button class="big" [class.plain]="judging()" type="button" (click)="shoot()">
+      {{ language.t('word.shoot') }}
+    </button>
+    @if (config.hasValue() && !config.value().cameraRequired) {
+      <input #picker type="file" accept="image/*" hidden (change)="pick(picker)" />
+      <button class="big plain" type="button" (click)="picker.click()">
+        {{ language.t('word.pick') }}
+      </button>
+    }
+    @if (!judging() || w.attemptsLeft < 3) {
+      <p class="muted center">
+        {{ language.tn('word.attempts', w.attemptsLeft, { penalty: w.rejectedPenalty }) }}
+      </p>
+    }
+  }
+  @if (store.open() && !mine()) {
+    @if (w.attemptsLeft === 0) {
+      <p class="muted center">{{ language.t('word.noAttempts') }}</p>
+    } @else if (w.blocked) {
+      <p class="muted center">
+        {{ language.t('word.blocked', { time: language.when(w.blocked) }) }}
+      </p>
+    }
+  }
+  @if (mine() && !judging()) {
+    <p class="muted center">
+      {{ language.t('word.yours', { points: language.tn('points', w.bonus), penalty: w.tooHard }) }}
+    </p>
+  }
+
+  @if (w.canRefuse || (w.refusers && w.refusals > 0)) {
+    <div class="center refuse">
+      <button
+        [class]="'small ' + (w.myRefusal ? 'on' : 'plain')"
+        type="button"
+        [attr.aria-pressed]="w.myRefusal"
+        (click)="refuse()"
+      >
+        {{ language.t('word.refuse', { n: w.refusals, needed: w.refusalsNeeded }) }}
+      </button>
+      @if (w.refusers && refusersShown()) {
+        <div class="ballot">
+          @if (w.refusers.length) {
+            <p>{{ language.t('votes.refusedBy') }} {{ store.names(w.refusers) }}</p>
+          }
+          @if (w.myRefusal && w.canRefuse) {
+            <button class="small plain" type="button" (click)="withdraw()">
+              {{ language.t('votes.withdraw') }}
+            </button>
+          }
+        </div>
+      }
+    </div>
+  }
+</section>

@@ -1,0 +1,90 @@
+@let data = store.data();
+
+<section>
+  <h2>{{ language.t('invite.title') }}</h2>
+  <p class="muted">
+    {{ language.t(data.group.isPublic ? 'invite.public' : 'invite.private') }}
+  </p>
+  <input
+    #link
+    type="text"
+    readonly
+    [value]="store.link"
+    [attr.aria-label]="language.t('invite.link')"
+    (click)="link.select()"
+  />
+  <button class="big" type="button" (click)="store.shareInvite()">
+    {{ language.t('invite.button') }}
+  </button>
+</section>
+
+<section>
+  <h2>{{ language.t('myName.title') }}</h2>
+  <form (submit)="$event.preventDefault(); rename(name.value)">
+    <input
+      #name
+      type="text"
+      maxlength="20"
+      autocomplete="off"
+      [placeholder]="language.t('name')"
+      [value]="myName()"
+    />
+    <button class="big" [disabled]="action.busy()">{{ language.t('myName.save') }}</button>
+  </form>
+</section>
+
+<section>
+  <h2>{{ language.t('device.title') }}</h2>
+  <button class="big plain" type="button" (click)="togglePush()">
+    {{ language.t(data.me.push ? 'device.pushOff' : 'device.pushOn') }}
+  </button>
+  @if (device.offersInstall()) {
+    <button class="big" type="button" (click)="device.install()">
+      {{ language.t('device.install') }}
+    </button>
+  }
+</section>
+
+@if (config.hasValue() && config.value().mail && !data.me.email) {
+  <section><app-login /></section>
+}
+
+<section>
+  <h2>{{ language.t(data.me.isHost ? 'manage.title' : 'leave.title') }}</h2>
+  @if (data.me.isHost) {
+    @for (player of others(); track player.id) {
+      <div class="row">
+        <span>{{ player.name }}</span>
+        <div class="actions">
+          <button
+            class="small plain"
+            type="button"
+            [attr.aria-label]="language.t('manage.hostFor', { name: player.name })"
+            (click)="makeHost(player)"
+          >
+            {{ language.t('manage.host') }}
+          </button>
+          <button
+            class="small plain"
+            type="button"
+            [attr.aria-label]="language.t('manage.removeFor', { name: player.name })"
+            (click)="remove(player)"
+          >
+            {{ language.t('manage.remove') }}
+          </button>
+        </div>
+      </div>
+    }
+    <button class="big plain" type="button" (click)="restart()">
+      {{ language.t('manage.restart') }}
+    </button>
+  }
+  <button class="big plain danger" type="button" (click)="leave()">
+    {{ language.t('leave.button') }}
+  </button>
+  @if (data.me.isHost) {
+    <button class="big plain danger" type="button" (click)="deleteGroup()">
+      {{ language.t('manage.deleteGroup') }}
+    </button>
+  }
+</section>

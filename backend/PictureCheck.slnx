@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PictureCheck.Api/PictureCheck.Api.csproj" />
+    <Project Path="src/PictureCheck.Application/PictureCheck.Application.csproj" />
+    <Project Path="src/PictureCheck.Domain/PictureCheck.Domain.csproj" />
+    <Project Path="src/PictureCheck.Infrastructure/PictureCheck.Infrastructure.csproj" />
+    <Project Path="src/PictureCheck.Tests/PictureCheck.Tests.csproj" />
+  </Folder>
+</Solution>

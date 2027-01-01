@@ -1,0 +1,28 @@
+@if (items().length > 0) {
+  <nav class="toc-rail" [attr.aria-label]="label()">
+    <ol class="toc-rail__list">
+      @for (item of items(); track item.id) {
+        <li
+          class="toc-rail__item"
+          [class.toc-rail__item--active]="item.id === activeId()"
+          [style.--toc-depth]="item.level - minLevel()"
+        >
+          <a
+            class="toc-rail__link"
+            [href]="'#' + item.id"
+            [attr.aria-current]="item.id === activeId() ? 'location' : null"
+            (click)="scrollTo($event, item)"
+          >
+            <span class="toc-rail__bar" aria-hidden="true"></span>
+            <span class="toc-rail__text">{{ item.text }}</span>
+            @if (item.count !== null) {
+              <span class="toc-rail__count" [attr.aria-label]="item.count + ' ' + countLabel()">{{
+                item.count
+              }}</span>
+            }
+          </a>
+        </li>
+      }
+    </ol>
+  </nav>
+}

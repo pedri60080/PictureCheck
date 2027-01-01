@@ -1,0 +1,152 @@
+:host {
+  --mr-toc-rail-active: var(--mat-sys-primary);
+  --mr-toc-rail-idle: var(--mat-sys-outline);
+  --mr-toc-rail-bar-width: 14px;
+  --mr-toc-rail-expanded-width: 240px;
+
+  display: block;
+  position: relative;
+  /* Hover area: left padding + short bar. The longer active bar sticks out without counting. */
+  width: calc(8px + var(--mr-toc-rail-bar-width));
+}
+
+/* Collapsed, the nav ignores the pointer so only the host box counts as hover area. */
+:host(:not(.mr-toc-rail--expanded)) .toc-rail {
+  pointer-events: none;
+}
+
+.toc-rail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  max-height: var(--mr-toc-rail-max-height, 70vh);
+  overflow: hidden auto;
+  padding: 6px 0 6px 8px;
+  border-radius: 12px;
+  background: transparent;
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+:host(.mr-toc-rail--expanded) .toc-rail {
+  width: var(--mr-toc-rail-expanded-width);
+  padding-right: 8px;
+  background: var(--mat-sys-surface-container);
+  box-shadow: var(--mat-sys-level2);
+}
+
+.toc-rail__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.toc-rail__link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 10px;
+  padding: 3px 0;
+  color: var(--mat-sys-on-surface-variant);
+  text-decoration: none;
+  border-radius: 6px;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: 0 0 0 2px var(--mat-sys-primary);
+  }
+}
+
+.toc-rail__bar {
+  flex-shrink: 0;
+  width: var(--mr-toc-rail-bar-width);
+  height: 2px;
+  border-radius: 1px;
+  background: var(--mr-toc-rail-idle);
+  opacity: 0.7;
+  transition:
+    width 150ms ease,
+    background-color 150ms ease;
+}
+
+.toc-rail__text {
+  display: none;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.toc-rail__count {
+  display: none;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 0.6875rem;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mat-sys-on-surface-variant);
+  background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+}
+
+.toc-rail__item--active {
+  .toc-rail__bar {
+    width: calc(var(--mr-toc-rail-bar-width) + 6px);
+    background: var(--mr-toc-rail-active);
+    opacity: 1;
+  }
+
+  .toc-rail__link {
+    color: var(--mat-sys-on-surface);
+  }
+}
+
+:host(.mr-toc-rail--expanded) {
+  .toc-rail__link {
+    padding: 4px 6px;
+    padding-left: calc(6px + var(--toc-depth, 0) * 12px);
+  }
+
+  .toc-rail__link:hover {
+    background: color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
+  }
+
+  .toc-rail__bar {
+    display: none;
+  }
+
+  .toc-rail__text {
+    display: block;
+  }
+
+  .toc-rail__count {
+    display: inline-block;
+  }
+
+  .toc-rail__item--active .toc-rail__text {
+    color: var(--mr-toc-rail-active);
+    font-weight: 500;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toc-rail,
+  .toc-rail__bar {
+    transition: none;
+  }
+}
+
+/* Toegevoegd voor PictureCheck: ruimte voor een vinger */
+@media (pointer: coarse) {
+  :host(.mr-toc-rail--expanded) .toc-rail__link {
+    min-height: 40px;
+  }
+
+  .toc-rail__text {
+    font-size: 1rem;
+  }
+}
