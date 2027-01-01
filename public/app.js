@@ -13,7 +13,7 @@ const newToken = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new U
 let token = store.get("pc_token");
 if (!token) store.set("pc_token", (token = newToken()));
 
-let config, timer, shown = "", generation = 0, installPrompt;
+let config, timer, ticker, shown = "", generation = 0, installPrompt;
 const images = new Map();
 const threads = new Map(); // laatst opgehaalde reacties per woord
 let tab = "word"; // het gekozen tabblad in een groep
@@ -73,6 +73,12 @@ const form = (button, onsubmit, ...children) => {
 const duration = (ms) => {
   const m = Math.max(0, Math.ceil(ms / 60000));
   return m >= 60 ? `${Math.floor(m / 60)} u ${m % 60} min` : `${m} min`;
+};
+// 6:48 minuten, of vanaf een uur 1:06:48 uur.
+const countdown = (ms) => {
+  const s = Math.max(0, Math.ceil(ms / 1000)), pad = (n) => String(n).padStart(2, "0");
+  const minutes = Math.floor(s / 60);
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(s % 60)} uur` : `${minutes}:${pad(s % 60)} minuten`;
 };
 const when = (ms) => new Date(ms).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 // Het deelmenu van de telefoon bestaat alleen via https. Anders: link tonen en meteen kopiëren.
@@ -155,7 +161,7 @@ async function home() {
   const others = open.filter((g) => !mine.some((m) => m.id === g.id));
   app.replaceChildren(h("div", { class: "home" },
     mine.length > 0 && section("Mijn groepen", mine.map((g) => h("div", { class: "row" },
-      h("a", { href: `#/g/${g.id}` }, g.name), g.status === "pending" && h("span", { class: "muted" }, "wacht op akkoord")))),
+      h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted now" }, g.status === "pending" ? "wacht op akkoord" : g.word ?? "nog geen woord")))),
     h("div", { class: "promo" },
       h("div", {},
         h("h1", {}, "Zie het. Schiet het.", h("br"), "Pink erbij!"),
@@ -208,6 +214,7 @@ async function groupPage(id) {
   const typing = [...app.querySelectorAll("input[type=text]")].some((el) => el.value !== el.defaultValue && el.offsetParent); // alleen op het zichtbare tabblad
   if (snapshot === shown || (shown && typing)) return;
   shown = snapshot;
+  data.received = Date.now();
   render(id, data);
 }
 
@@ -254,7 +261,7 @@ function render(id, data) {
         h("p", { class: "muted" }, c.playerId === me.id ? when(c.created) : `${c.name}, ${when(c.created)}`,
           (c.playerId === me.id || me.isHost) && h("button", { class: "delete", "aria-label": `Verwijder reactie van ${c.name}`, onclick: () => {
             if (confirm("Deze reactie verwijderen?")) act(`/comments/${c.id}`, { method: "DELETE" });
-          } }, "✕")),
+          } }, "🗑️")),
         h("p", {}, c.text))));
       if (found && !found.length) list.append(h("p", { class: "muted center" }, "Nog geen reacties."));
     };
@@ -287,15 +294,29 @@ function render(id, data) {
       h("button", { class: "small", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "accept" } }) }, "Akkoord"),
       h("button", { class: "small plain", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } }) }, "Weiger"))))));
 
+  clearInterval(ticker);
   if (word) {
     const left = word.expires - data.now;
+    const timeLeft = h("strong"), nextUp = h("span", { class: "ticking" });
+    const tick = () => {
+      const now = data.now + Date.now() - data.received; // de klok van de server telt
+      timeLeft.textContent = duration(word.expires - now);
+      if (word.next) nextUp.textContent = countdown(word.next.at - now);
+      if (now < Math.min(word.expires, word.next?.at ?? Infinity)) return;
+      clearInterval(ticker);
+      refresh().catch(() => {}); // de nieuwe punten ophalen
+    };
+    if (left > 0) {
+      ticker = setInterval(tick, 1000);
+      tick();
+    }
     parts.push(h("section", { class: "hero" },
       h("p", { class: "muted center" }, `Gekozen door ${nameOf(word.chosenBy)}`),
       h("p", { class: "word" }, word.word),
       left > 0 ? [h("div", { class: "stats" },
         h("p", {}, h("strong", {}, `${word.points}`), word.points === 1 ? "punt waard" : "punten waard"),
-        h("p", {}, h("strong", {}, duration(left)), "te gaan")),
-        h("p", { class: "muted center" }, word.next ? `Over ${duration(word.next.at - data.now)} ${word.next.points} punten waard` : "Meer punten wordt het niet")]
+        h("p", {}, timeLeft, "te gaan")),
+        h("p", { class: "muted center" }, word.next ? [`${word.next.points} punten waard over `, nextUp] : "Meer punten wordt het niet")]
         : h("p", { class: "muted center" }, "De tijd is om, de foto's worden nog beoordeeld"),
       word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
@@ -446,6 +467,7 @@ async function refresh() {
 async function navigate() {
   generation++;
   clearInterval(timer);
+  clearInterval(ticker);
   tab = "word";
   shown = "";
   app.replaceChildren(h("p", { class: "muted center" }, "Laden…"));
