@@ -1,11 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="#5b3fd6"/>
-  <g fill="#ffd23f" stroke="#2b1a6b" stroke-width="12" stroke-linejoin="round">
-    <rect x="320" y="76" width="66" height="250" rx="33"/>
-    <path d="M132 260 h254 v84 c0 62 -50 100 -112 100 h-34 c-62 0 -108 -40 -108 -100 z"/>
-    <rect x="128" y="196" width="68" height="128" rx="34"/>
-    <rect x="192" y="182" width="68" height="142" rx="34"/>
-    <rect x="256" y="196" width="68" height="128" rx="34"/>
-    <path d="M136 340 c0 -34 24 -50 58 -46 l82 12 c40 6 36 62 -6 60 l-70 -4 c-40 -2 -64 6 -64 -22 z"/>
+  <g fill="#ffd23f" stroke="#2b1a6b" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" transform="translate(6 -34)">
+    <!-- handpalm -->
+    <path d="M118 270 H372 V350 C372 418 326 452 262 452 H228 C164 452 118 412 118 350 Z"/>
+    <!-- pink: dun, kort en schuin naar buiten -->
+    <path d="M320 318 V150 a26 26 0 0 1 52 0 V318" transform="rotate(16 346 318)"/>
+    <!-- wijs-, middel- en ringvinger, gevouwen -->
+    <rect x="112" y="204" width="74" height="140" rx="37"/>
+    <rect x="182" y="184" width="76" height="160" rx="38"/>
+    <rect x="254" y="202" width="72" height="142" rx="36"/>
+    <!-- duim, vanaf de andere kant over de vingers -->
+    <path d="M137 405 C64 384 62 308 122 300 C168 294 214 302 258 314 C300 326 292 380 250 376 C214 372 190 372 168 376"/>
   </g>
 </svg>
