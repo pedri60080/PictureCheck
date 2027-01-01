@@ -87,48 +87,65 @@ async function share(url, title, whatsapp = false) {
 }
 
 // ---------- start ----------
-async function home() {
-  const gen = generation;
-  const [mine, open] = await Promise.all([api("/mine"), api("/public")]);
-  if (gen !== generation) return;
+// Een knop die pas na een tik plaatsmaakt voor het onderdeel zelf.
+function reveal(label, cls, build) {
+  const button = h("button", { class: `big reveal ${cls}`, onclick: () => {
+    const panel = build(h("button", { class: "big plain", type: "button", onclick: () => { panel.replaceWith(button); button.focus(); } }, "Annuleren"));
+    button.replaceWith(panel);
+  } }, label);
+  return button;
+}
+
+function newGroup(cancel) {
   const name = field("Jouw naam", 20, store.get("pc_name") || "");
   const groupName = field("Naam van de groep", 40);
   const isPublic = h("input", { type: "checkbox" });
   const widget = h("div");
   let turnstileToken = "", widgetId;
-  const others = open.filter((g) => !mine.some((m) => m.id === g.id));
-  const restore = field("Plak hier je herstellink", 200);
+  const panel = section("Nieuwe groep", form("Groep aanmaken", async () => {
+    store.set("pc_name", name.value.trim());
+    try {
+      const { id } = await api("/groups", { method: "POST", json: { name: groupName.value, player: name.value, isPublic: isPublic.checked, turnstile: turnstileToken } });
+      location.hash = `#/g/${id}`;
+    } catch (e) {
+      if (widgetId !== undefined) window.turnstile.reset(widgetId);
+      throw e;
+    }
+  }, name, groupName, h("label", { class: "check" }, isPublic, "Open groep: zichtbaar in de lijst, meedoen na jouw akkoord"), widget), cancel);
+  if (config.turnstile) run(async () => {
+    await loadScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit")
+      .catch(() => { throw new Error("De botcontrole kon niet laden. Probeer het opnieuw."); });
+    if (panel.isConnected)
+      widgetId = window.turnstile.render(widget, { sitekey: config.turnstile, callback: (t) => (turnstileToken = t) });
+  });
+  return panel;
+}
 
+function restorePlayer(cancel) {
+  const link = field("Plak hier je herstellink", 200);
+  return section("Herstellen", h("p", { class: "muted" }, "Bewaar je persoonlijke link om op een ander toestel (of in de app op je beginscherm) verder te spelen. Deel hem met niemand."),
+    h("button", { class: "plain small", onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, "Mijn PictureCheck-herstellink")) }, "Bewaar mijn herstellink"),
+    form("Herstellen", async () => {
+      const found = link.value.match(/#\/herstel\/([0-9a-f-]{36})/);
+      if (!found) throw new Error("Dit is geen herstellink.");
+      location.hash = `#/herstel/${found[1]}`;
+    }, link), cancel);
+}
+
+async function home() {
+  const gen = generation;
+  const [mine, open] = await Promise.all([api("/mine"), api("/public")]);
+  if (gen !== generation) return;
+  const others = open.filter((g) => !mine.some((m) => m.id === g.id));
   app.replaceChildren(
     mine.length ? section("Mijn groepen", mine.map((g) => h("div", { class: "row" },
       h("a", { href: `#/g/${g.id}` }, g.name), g.status === "pending" && h("span", { class: "muted" }, "wacht op akkoord")))) : "",
-    section("Nieuwe groep", form("Groep aanmaken", async () => {
-      store.set("pc_name", name.value.trim());
-      try {
-        const { id } = await api("/groups", { method: "POST", json: { name: groupName.value, player: name.value, isPublic: isPublic.checked, turnstile: turnstileToken } });
-        location.hash = `#/g/${id}`;
-      } catch (e) {
-        if (widgetId !== undefined) window.turnstile.reset(widgetId);
-        throw e;
-      }
-    }, name, groupName, h("label", { class: "check" }, isPublic, "Open groep: zichtbaar in de lijst, meedoen na jouw akkoord"), widget)),
+    reveal("Nieuwe groep", "", newGroup),
     section("Open groepen", others.length
       ? others.map((g) => h("div", { class: "row" }, h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, `${g.players} spelers`)))
       : h("p", { class: "muted" }, "Er zijn nog geen open groepen.")),
-    section("Herstellen", h("p", { class: "muted" }, "Bewaar je persoonlijke link om op een ander toestel (of in de app op je beginscherm) verder te spelen. Deel hem met niemand."),
-      h("button", { class: "plain small", onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, "Mijn PictureCheck-herstellink")) }, "Bewaar mijn herstellink"),
-      form("Herstellen", async () => {
-        const found = restore.value.match(/#\/herstel\/([0-9a-f-]{36})/);
-        if (!found) throw new Error("Dit is geen herstellink.");
-        location.hash = `#/herstel/${found[1]}`;
-      }, restore)),
+    reveal("Herstellen", "plain", restorePlayer),
   );
-
-  if (config.turnstile) {
-    await loadScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit");
-    if (gen === generation)
-      widgetId = window.turnstile.render(widget, { sitekey: config.turnstile, callback: (t) => (turnstileToken = t) });
-  }
 }
 const scripts = new Map();
 function loadScript(src) {
