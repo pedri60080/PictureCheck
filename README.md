@@ -74,6 +74,22 @@ Zet bij de Docker-versie `PUBLIC_URL=https://jouw.adres` voor het vaste adres en
 
 Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Zet er dus een proxy met een certificaat voor.
 
+## Accounts (optioneel)
+
+Spelen kan zonder account. Wie zijn groepen en Pinkies wil bewaren of op een ander toestel wil verder spelen, vult een e-mailadres in en krijgt een code van 6 cijfers. Er is geen wachtwoord. De code werkt 10 minuten, een keer, en alleen op het toestel waar hij is aangevraagd. Andere spelers zien het adres niet. Een account verwijderen wist het adres en de naam.
+
+De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` is inloggen niet zichtbaar en blijft de herstellink in gebruik.
+
+| Variabele | Betekenis |
+|---|---|
+| `SMTP_HOST` | mailserver, bijvoorbeeld `smtp.gmail.com` |
+| `SMTP_PORT` | standaard `465` (TLS) |
+| `SMTP_USER` | gebruikersnaam, bij Gmail het adres |
+| `SMTP_PASS` | wachtwoord, bij Gmail een app-wachtwoord |
+| `MAIL_FROM` | afzender, standaard gelijk aan `SMTP_USER` |
+
+Dit werkt alleen met de Docker-versie, nog niet op Cloudflare Workers.
+
 ## Lokaal
 
     npm install
@@ -83,10 +99,10 @@ Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Z
 
 ## Misbruikbeperking
 
-Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
+Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, 10 inlogcodes per e-mailadres en 20 per IP-adres per dag (400 in totaal), 5 pogingen per code, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
 
 ## Bekende grenzen
 
 - De app biedt standaard alleen live camerabeeld, maar een handige speler kan dat omzeilen (virtuele camera, rechtstreeks uploaden, een scherm fotograferen). De groep is de controle.
 - Er is geen moderatie op groepsnamen in de openbare lijst.
-- Op een iPhone werken meldingen alleen vanaf het beginscherm; gebruik de herstellink om daar dezelfde speler te blijven.
+- Op een iPhone werken meldingen alleen vanaf het beginscherm; log daar in met je account (of gebruik de herstellink) om dezelfde speler te blijven.

@@ -5,6 +5,7 @@ import { extname, join } from "node:path";
 import worker from "../src/index.js";
 import { translate, validLang } from "../src/i18n.js";
 import { MAX_PHOTO_BYTES } from "../src/rules.js";
+import { openMail } from "./mail.js";
 import { openDatabase, openPhotos } from "./store.js";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -16,7 +17,7 @@ const TYPES = {
   ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json",
 };
 
-const env = { ...process.env, DB: openDatabase(DATA_DIR), PHOTOS: openPhotos(join(DATA_DIR, "photos")) };
+const env = { ...process.env, DB: openDatabase(DATA_DIR), PHOTOS: openPhotos(join(DATA_DIR, "photos")), MAIL: openMail(process.env) };
 const ctx = { waitUntil: (promise) => promise.catch((e) => console.error(e)) };
 
 // Alleen deze vaste bestanden zijn op te vragen.

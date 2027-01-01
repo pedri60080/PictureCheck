@@ -74,4 +74,15 @@ export default {
   "push.faked": "De foto van {{name}} bij \"{{word}}\" is fake: −{{penalty}} Pinkies.",
   "push.youFaked": "Je foto van \"{{word}}\" is als fake gemeld: −{{penalty}} Pinkies.",
   "push.youFakedWon": "Je foto van \"{{word}}\" is als fake gemeld: −{{penalty}} Pinkies, en de Pinkies van de foto vervallen.",
+
+  "error.empty.email": "Vul je e-mailadres in.",
+  "error.badEmail": "Dit e-mailadres klopt niet.",
+  "error.loggedIn": "Je bent al ingelogd.",
+  "error.codeWait": "Er is net een code gestuurd. Wacht een minuut voor een nieuwe.",
+  "error.mailLimit": "Er zijn vandaag te veel codes aangevraagd. Probeer het morgen.",
+  "error.mailFailed": "De mail kon niet worden verstuurd. Probeer het later opnieuw.",
+  "error.codeWrong": "Deze code klopt niet.",
+  "error.codeExpired": "Deze code is verlopen of te vaak geprobeerd. Vraag een nieuwe aan.",
+  "mail.subject": "{{code}} is je code voor PictureCheck",
+  "mail.text": "Je code voor PictureCheck is {{code}}.\n\nVul hem in op het toestel waar je hem aanvroeg. De code werkt 10 minuten. Deel hem met niemand.\n\nHeb je geen code aangevraagd? Dan hoef je niets te doen.\n",
 };

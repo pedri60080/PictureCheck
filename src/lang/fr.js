@@ -73,4 +73,15 @@ export default {
   "push.faked": "La photo de {{name}} pour « {{word}} » est truquée : −{{penalty}} Pinkies.",
   "push.youFaked": "Ta photo de « {{word}} » a été signalée comme truquée : −{{penalty}} Pinkies.",
   "push.youFakedWon": "Ta photo de « {{word}} » a été signalée comme truquée : −{{penalty}} Pinkies, et tu perds les Pinkies de la photo.",
+
+  "error.empty.email": "Saisis ton adresse e-mail.",
+  "error.badEmail": "Cette adresse e-mail n'est pas valide.",
+  "error.loggedIn": "Tu es déjà connecté.",
+  "error.codeWait": "Un code vient d'être envoyé. Attends une minute avant d'en demander un autre.",
+  "error.mailLimit": "Trop de codes ont été demandés aujourd'hui. Réessaie demain.",
+  "error.mailFailed": "L'e-mail n'a pas pu être envoyé. Réessaie plus tard.",
+  "error.codeWrong": "Ce code n'est pas correct.",
+  "error.codeExpired": "Ce code a expiré ou a été essayé trop souvent. Demandes-en un nouveau.",
+  "mail.subject": "{{code}} est ton code PictureCheck",
+  "mail.text": "Ton code PictureCheck est {{code}}.\n\nSaisis-le sur l'appareil où tu l'as demandé. Le code est valable 10 minutes. Ne le partage avec personne.\n\nTu n'as pas demandé de code ? Alors tu n'as rien à faire.\n",
 };
