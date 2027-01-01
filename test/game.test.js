@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
@@ -77,6 +78,14 @@ try {
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
+  if (onNode) { // Cas won en mag kiezen; spelleider Anna pas na 8 uur.
+    const db = new DatabaseSync(join(state, "picturecheck.db"));
+    for (const [hours, allowed] of [[7, false], [8, true], [0, false]]) {
+      db.prepare("UPDATE groups SET picker_since = ? WHERE id = ?").run(Date.now() - hours * HOUR, g.id);
+      assert.equal((await call(anna, "GET", url)).body.canChoose, allowed, `spelleider na ${hours} uur`);
+    }
+    db.close();
+  }
 
   // Fake melden na de winst: 2 meldingen nodig, de 100 punten vervallen en er gaan 50 af.
   const report = (who, photo, fake = true) => call(who, "POST", `${url}/photos/${photo}/report`, { fake });

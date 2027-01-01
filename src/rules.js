@@ -5,7 +5,7 @@ export const DAY = 24 * HOUR;
 
 export const WORD_LIFETIME = DAY;
 export const AUTO_APPROVE_AFTER = 2 * HOUR;
-export const PICK_TIMEOUT = DAY; // daarna mag ook de spelleider het woord kiezen
+export const PICK_TIMEOUT = 8 * HOUR; // daarna mag ook de spelleider het woord kiezen
 export const EMPTY_GROUP_TTL = 2 * DAY;
 export const IDLE_GROUP_TTL = 90 * DAY;
 export const PHOTO_TTL = 30 * DAY;
