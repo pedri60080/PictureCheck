@@ -13,6 +13,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 
 - Pokeren: bewaar je foto in de app en stuur hem later in voor meer punten. Alleen jij ziet dat je pokert. Wint een ander eerder of vervalt het woord, dan is je foto niets waard.
 - De eerst ingestuurde foto wordt eerst beoordeeld. 2 duimpjes omhoog is genoeg (bij 2 of 3 spelers: 1). Na 2 uur beslist de meerderheid; zonder stemmen is de foto goedgekeurd.
+- Afgekeurde en fake foto's blijven zichtbaar tot het volgende woord.
 - Wie het woord koos, speelt die ronde niet mee, maar krijgt de helft van de punten (afgerond naar boven) als iemand het haalt. Vervalt het woord omdat het te moeilijk was, dan kost dat de kiezer 10 punten.
 - Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker strafpunten en vervallen de punten van die foto. De straf is wat de foto waard was, met een minimum van 10 en een maximum van 25. Een score komt nooit onder 0. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
 - Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De schrijver en de spelleider kunnen een reactie verwijderen.

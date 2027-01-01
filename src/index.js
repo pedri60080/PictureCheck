@@ -148,6 +148,11 @@ route("GET", "/groups/:id", async (c, id) => {
       };
     }));
   }
+  // Beoordeelde foto's van de laatste ronde blijven zichtbaar, ook als ze zijn afgekeurd of fake bleken.
+  const attempts = word ? (await db.prepare(
+    `SELECT f.id, f.player_id AS playerId, f.status FROM photos f JOIN players p ON p.id = f.player_id AND p.status = 'active'
+     WHERE f.word_id = ? AND f.status IN ('rejected', 'fake', 'approved') ORDER BY f.created DESC, f.rowid DESC LIMIT 30`)
+    .bind(word.id).all()).results : [];
   const history = (await db.prepare(
     `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points, w.chosen_by AS chosenBy,
        (SELECT points FROM chooser_points WHERE word_id = w.id) AS chooserPoints,
@@ -178,6 +183,7 @@ route("GET", "/groups/:id", async (c, id) => {
     players: players.filter((p) => p.status === "active"),
     requests: isHost ? players.filter((p) => p.status === "pending") : [],
     photos,
+    attempts,
     history,
   });
 });

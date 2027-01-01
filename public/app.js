@@ -1,5 +1,6 @@
 import { h } from "./dom.js";
 import { fileToJpeg, openCamera } from "./camera.js";
+import { openViewer } from "./viewer.js";
 
 const app = document.getElementById("app");
 const store = {
@@ -43,13 +44,14 @@ async function run(action) {
   try { await action(); return true; } catch (e) { toast(e.message); return false; }
 }
 
-function image(group, photo, cls) {
-  const el = h("img", { class: cls, alt: "Ingestuurde foto" });
+// Een foto die je groot kunt bekijken door erop te tikken.
+function image(group, photo, cls, caption) {
+  const el = h("img", { class: cls, alt: caption });
   if (!images.has(photo))
     images.set(photo, fetch(`/api/groups/${group}/photos/${photo}`, { headers: { authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b)));
   images.get(photo).then((src) => (el.src = src), () => { images.delete(photo); el.alt = "Foto niet meer beschikbaar"; });
-  return el;
+  return h("button", { class: "open-photo", "aria-label": `${caption}, groot bekijken`, onclick: () => el.src && openViewer(el.src, caption) }, el);
 }
 
 const field = (placeholder, max, value = "") => h("input", { type: "text", placeholder, maxlength: max, value, autocomplete: "off" });
@@ -227,7 +229,7 @@ function joinPage(id, invite) {
 }
 
 function render(id, data) {
-  const { group, me, word, players, photos, requests, history } = data;
+  const { group, me, word, players, photos, attempts, requests, history } = data;
   const nameOf = (pid) => players.find((p) => p.id === pid)?.name ?? "Oud-speler";
   const act = (path, options) => run(async () => { await api(`/groups/${id}${path}`, options); shown = ""; await refresh(); });
   const sendPhoto = (blob, hold) => act(`/photos${hold ? "?hold=1" : ""}`, { method: "POST", photo: blob });
@@ -299,7 +301,7 @@ function render(id, data) {
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
       word.chosenBy === me.id && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`)));
     if (word.held) parts.push(section("🃏 Je pokert",
-      image(id, word.held, "photo"),
+      image(id, word.held, "photo", `Jouw bewaarde foto van "${word.word}"`),
       h("p", { class: "muted" }, "Alleen jij ziet deze foto. Later insturen levert meer punten op, maar wint een ander eerder of is de tijd om, dan krijg je niets."),
       left > 0 && h("button", { class: "big", onclick: () => act(`/photos/${word.held}/submit`, { method: "POST" }) }, "Nu insturen"),
       h("button", { class: "big plain", onclick: () => {
@@ -322,7 +324,7 @@ function render(id, data) {
     const own = p.playerId === me.id;
     const vote = (up) => act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
     parts.push(section(own ? "Jouw foto" : `Foto van ${nameOf(p.playerId)}`,
-      image(id, p.id, "photo"),
+      image(id, p.id, "photo", `"${word.word}" van ${nameOf(p.playerId)}`),
       !p.inReview ? h("p", { class: "muted" }, "In de wachtrij achter een eerdere foto.")
         : [h("p", { class: "muted" }, "Zie je het woord én een pink? Zonder stemmen beslist de tijd: na 2 uur goedgekeurd."),
           own ? h("p", {}, `👍 ${p.up}   👎 ${p.down}`)
@@ -333,10 +335,15 @@ function render(id, data) {
         : h("p", {}, reportButton(p.id, nameOf(p.playerId), p))));
   }
 
+  const topic = word ?? history[0];
+  const verdicts = { approved: "🏆 Gewonnen", rejected: "👎 Afgekeurd", fake: "🚩 Fake" };
+  if (attempts.length) parts.push(section(word ? "Eerdere pogingen" : `Pogingen bij "${topic.word}"`, h("div", { class: "attempts" },
+    attempts.map((a) => h("div", {}, image(id, a.id, "thumb", `"${topic.word}" van ${nameOf(a.playerId)}, ${verdicts[a.status]}`),
+      h("strong", {}, nameOf(a.playerId)), h("span", { class: "muted" }, verdicts[a.status]))))));
+
   if (players.length < 2) parts.push(section("", h("p", { class: "center" }, "Je bent nog alleen in deze groep."), invite()));
 
   // Na een ronde praat je door over het laatste woord.
-  const topic = word ?? history[0];
   chat.push(topic ? h("div", { class: "chat" }, h("h2", {}, word ? `Over "${topic.word}"` : `Over "${topic.word}", het vorige woord`), thread(topic.id, true))
     : section("", h("p", { class: "muted center" }, "Zodra er een woord is, kun je hier reageren.")));
 
@@ -350,7 +357,7 @@ function render(id, data) {
     h("strong", { class: "score" }, `${p.score}`)))));
 
   if (history.length) ranking.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row past" },
-    w.photoId ? image(id, w.photoId, "thumb") : h("span", { class: "thumb none", "aria-hidden": "true" }, "🤷"),
+    w.photoId ? image(id, w.photoId, "thumb", `"${w.word}" van ${nameOf(w.winnerId)}`) : h("span", { class: "thumb none", "aria-hidden": "true" }, "🤷"),
     h("div", {},
       h("strong", {}, w.word),
       h("p", { class: "muted" }, outcome(w), w.chooserPoints && [h("br"), `Gekozen door ${nameOf(w.chosenBy)} ${w.chooserPoints > 0 ? "+" : ""}${w.chooserPoints}`]),
