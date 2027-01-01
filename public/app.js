@@ -169,6 +169,15 @@ function render(id, data) {
   const sendPhoto = (blob) => act("/photos", { method: "POST", photo: blob });
   const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
     picker.files[0] && run(async () => sendPhoto(await fileToJpeg(picker.files[0]))) });
+  const reportButton = (photo, maker, reports, mine, won) => h("button", {
+    class: `small ${mine ? "on" : "plain"}`, "aria-pressed": String(mine),
+    onclick: () => {
+      if (mine || confirm(`Foto van ${maker} melden als fake? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "melding" : "meldingen"} kost dat ${maker} ${data.fakePenalty} punten${won ? " en vervallen de punten van deze foto" : ""}.`))
+        act(`/photos/${photo}/report`, { method: "POST", json: { fake: !mine } });
+    },
+  }, `🚩 Fake ${reports}/${data.reportsNeeded}`);
+  const outcome = (w) => w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}`
+    : w.status === "fake" ? `${nameOf(w.winnerId)}: fake! ${w.points}` : "niet gehaald";
   const thread = (wordId) => {
     const list = h("div");
     const draw = () => list.replaceChildren(...(threads.get(wordId) ?? []).map((c) => h("div", { class: "comment" },
@@ -224,7 +233,9 @@ function render(id, data) {
           own ? h("p", {}, `👍 ${p.up}   👎 ${p.down}`)
             : h("div", { class: "votes" },
               h("button", { class: p.myVote === true ? "on" : "plain", onclick: () => vote(true) }, `👍 ${p.up}`),
-              h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`))]));
+              h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`))],
+      own ? p.reports > 0 && h("p", { class: "muted" }, `🚩 ${p.reports} van ${data.reportsNeeded} meldingen dat dit een fake is.`)
+        : h("p", {}, reportButton(p.id, nameOf(p.playerId), p.reports, p.myReport))));
   }
 
   if (word) parts.push(section(`Reacties op "${word.word}"`, thread(word.id)));
@@ -244,8 +255,9 @@ function render(id, data) {
     installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm")));
 
   if (history.length) parts.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row" },
-    h("span", {}, w.word, h("br"), h("span", { class: "muted" }, w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}` : "niet gehaald")),
+    h("span", {}, w.word, h("br"), h("span", { class: "muted" }, outcome(w))),
     h("div", { class: "actions" },
+      w.photoId && w.status === "won" && w.winnerId !== me.id && reportButton(w.photoId, nameOf(w.winnerId), w.reports, w.myReport, true),
       h("button", { class: "small plain", "aria-label": `Reacties op ${w.word}: ${w.comments}`, "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
         if (!openThreads.delete(w.id)) openThreads.add(w.id);
         render(id, data);
