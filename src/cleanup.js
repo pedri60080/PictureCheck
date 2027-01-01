@@ -21,7 +21,7 @@ export async function cleanup(env, now = Date.now()) {
   const db = env.DB;
   const stale = await db.prepare(
     `SELECT id FROM groups g WHERE active < ?1
-       OR (created < ?2 AND (SELECT COUNT(*) FROM players WHERE group_id = g.id AND status = 'active') < 2)
+       OR (active < ?2 AND (SELECT COUNT(*) FROM players WHERE group_id = g.id AND status = 'active') < 2)
      LIMIT 5`).bind(now - IDLE_GROUP_TTL, now - EMPTY_GROUP_TTL).all();
   for (const g of stale.results) await deleteGroup(env, g.id);
 

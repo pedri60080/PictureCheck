@@ -16,6 +16,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 - Afgekeurde en fake foto's blijven zichtbaar tot het volgende woord.
 - Wie het woord koos, speelt die ronde niet mee, maar krijgt de helft van de punten (afgerond naar boven) als iemand het haalt. Vervalt het woord omdat het te moeilijk was, dan kost dat de kiezer 10 punten.
 - Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker strafpunten en vervallen de punten van die foto. De straf is wat de foto waard was, met een minimum van 10 en een maximum van 25. Een score komt nooit onder 0. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
+- Je kunt een groep verlaten en later weer meedoen; je punten blijven bewaard. De spelleider kan een ander aanwijzen als spelleider. Vertrekt hij zonder dat te doen, dan neemt de speler die het langst meedoet het over. Vertrekt de laatste speler, dan verdwijnt de groep.
 - Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De schrijver en de spelleider kunnen een reactie verwijderen.
 - Spelers kunnen een woord afkeuren, behalve wie het koos. Nodig: evenveel stemmen als bij een fake. Het woord vervalt dan zonder punten of straf, ook voor wie pokert. Daarna mag iedereen een nieuw woord kiezen: de eerste wint. Afkeuren kan niet zolang er een foto op een oordeel wacht.
 - Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
@@ -62,7 +63,7 @@ Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Z
 
 ## Misbruikbeperking
 
-Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, foto's tot 800 kB, lege groepen na 48 uur weg, foto's na 30 dagen gewist.
+Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
 
 ## Bekende grenzen
 
