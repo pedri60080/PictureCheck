@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import worker from "../src/index.js";
+import { translate, validLang } from "../src/i18n.js";
 import { MAX_PHOTO_BYTES } from "../src/rules.js";
 import { openDatabase, openPhotos } from "./store.js";
 
@@ -77,7 +78,7 @@ async function handle(req, res) {
 const server = createServer((req, res) => handle(req, res).catch((e) => {
   if (e !== tooLarge) console.error(e);
   if (!res.headersSent) res.writeHead(e === tooLarge ? 413 : 500, { "content-type": "application/json", connection: "close" });
-  res.end(JSON.stringify({ error: e === tooLarge ? "De foto is te groot." : "Er ging iets mis." }));
+  res.end(JSON.stringify({ error: translate(validLang(req.headers["x-lang"]), e === tooLarge ? "error.photoTooBig" : "error.generic") }));
 }));
 server.listen(PORT, () => console.log(`PictureCheck ${VERSION} op poort ${PORT}`));
 

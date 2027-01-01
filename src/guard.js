@@ -23,13 +23,13 @@ export async function ipKey(db, request) {
   return (await sha256(salt + ip)).slice(0, 32);
 }
 
-export async function limit(db, key, max, message) {
+export async function limit(db, key, max, error) {
   const day = new Date().toISOString().slice(0, 10);
   const row = await db.prepare(
     `INSERT INTO limits (key, day, n) VALUES (?1, ?2, 1)
      ON CONFLICT (key) DO UPDATE SET n = CASE WHEN day = ?2 THEN n + 1 ELSE 1 END, day = ?2
      RETURNING n`).bind(key, day).first();
-  if (row.n > max) fail(429, message);
+  if (row.n > max) fail(429, error);
 }
 
 export async function checkTurnstile(env, request, token) {
@@ -39,5 +39,5 @@ export async function checkTurnstile(env, request, token) {
   form.set("response", String(token || ""));
   form.set("remoteip", request.headers.get("cf-connecting-ip") || "");
   const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: form });
-  if (!(await res.json()).success) fail(403, "De botcontrole is niet gelukt. Probeer het opnieuw.");
+  if (!(await res.json()).success) fail(403, "bot");
 }

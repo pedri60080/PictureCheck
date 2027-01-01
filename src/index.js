@@ -3,6 +3,7 @@ import * as R from "./rules.js";
 import { HttpError, fail, json, uuid, sha256, clean } from "./util.js";
 import { checkTurnstile, ipKey, limit } from "./guard.js";
 import { validSubscription } from "./push.js";
+import { langOf, translate } from "./i18n.js";
 import { notify, vapidKeys } from "./notify.js";
 import { judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
@@ -13,7 +14,7 @@ const route = (method, path, handler) => routes.push([method, new RegExp(`^/api$
 
 async function tokenHash(request) {
   const token = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
-  if (!/^[0-9a-f-]{36}$/.test(token)) fail(401, "Onbekende speler.");
+  if (!/^[0-9a-f-]{36}$/.test(token)) fail(401, "unknownPlayer");
   return sha256(token);
 }
 
@@ -21,19 +22,19 @@ async function tokenHash(request) {
 async function member(c, groupId) {
   const me = await c.env.DB.prepare("SELECT * FROM players WHERE group_id = ? AND token_hash = ?")
     .bind(groupId, await tokenHash(c.request)).first();
-  if (!me || me.status !== "active") fail(403, "Je doet niet mee aan deze groep.");
+  if (!me || me.status !== "active") fail(403, "notMember");
   const group = await c.env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(groupId).first();
   return { me, group };
 }
 async function host(c, groupId) {
   const m = await member(c, groupId);
-  if (m.group.host_id !== m.me.id) fail(403, "Alleen de spelleider kan dit.");
+  if (m.group.host_id !== m.me.id) fail(403, "hostOnly");
   return m;
 }
 const touch = (db, id) => db.prepare("UPDATE groups SET active = ? WHERE id = ?").bind(Date.now(), id).run();
 const body = async (request) => {
-  if (Number(request.headers.get("content-length") || 0) > 5000) fail(413, "Verzoek te groot.");
-  return request.json().catch(() => fail(400, "Ongeldig verzoek."));
+  if (Number(request.headers.get("content-length") || 0) > 5000) fail(413, "tooBig");
+  return request.json().catch(() => fail(400, "badRequest"));
 };
 
 route("GET", "/config", async (c) =>
@@ -66,12 +67,12 @@ route("GET", "/mine", async (c) => {
 route("POST", "/groups", async (c) => {
   const b = await body(c.request);
   const hash = await tokenHash(c.request);
-  const name = clean(b.name, 40, "een groepsnaam");
-  const player = clean(b.player, 20, "je naam");
+  const name = clean(b.name, 40, "groupName");
+  const player = clean(b.player, 20, "name");
   await checkTurnstile(c.env, c.request, b.turnstile);
   const ip = await ipKey(c.env.DB, c.request);
-  await limit(c.env.DB, `create:${ip}`, R.LIMITS.createPerIp, "Je kunt vandaag geen nieuwe groepen meer maken.");
-  await limit(c.env.DB, "create:all", R.LIMITS.createGlobal, "Vandaag zijn er te veel groepen gemaakt. Probeer het morgen.");
+  await limit(c.env.DB, `create:${ip}`, R.LIMITS.createPerIp, "createLimit");
+  await limit(c.env.DB, "create:all", R.LIMITS.createGlobal, "createLimitAll");
   const [groupId, playerId, now] = [uuid(), uuid(), Date.now()];
   await c.env.DB.batch([
     c.env.DB.prepare("INSERT INTO groups VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
@@ -85,7 +86,7 @@ route("POST", "/groups", async (c) => {
 // Wat iemand met de link mag zien voordat hij meedoet.
 route("GET", "/groups/:id/invite", async (c, id) => {
   const group = await c.env.DB.prepare("SELECT name, is_public FROM groups WHERE id = ?").bind(id).first();
-  if (!group) fail(404, "Deze groep bestaat niet (meer).");
+  if (!group) fail(404, "groupGone");
   const me = await c.env.DB.prepare("SELECT status FROM players WHERE group_id = ? AND token_hash = ?")
     .bind(id, await tokenHash(c.request)).first();
   return json({ name: group.name, isPublic: !!group.is_public, status: me?.status ?? null });
@@ -95,27 +96,27 @@ route("POST", "/groups/:id/join", async (c, id) => {
   const db = c.env.DB;
   const b = await body(c.request);
   const hash = await tokenHash(c.request);
-  const name = clean(b.player, 20, "je naam");
+  const name = clean(b.player, 20, "name");
   const group = await db.prepare("SELECT * FROM groups WHERE id = ?").bind(id).first();
-  if (!group) fail(404, "Deze groep bestaat niet (meer).");
+  if (!group) fail(404, "groupGone");
   const me = await db.prepare("SELECT status FROM players WHERE group_id = ? AND token_hash = ?").bind(id, hash).first();
-  if (me?.status === "removed") fail(403, "Je bent uit deze groep verwijderd.");
+  if (me?.status === "removed") fail(403, "removed");
   if (me && me.status !== "left") return json({ status: me.status });
-  await limit(db, `join:${await ipKey(db, c.request)}`, R.LIMITS.joinPerIp, "Te vaak aangemeld vandaag.");
+  await limit(db, `join:${await ipKey(db, c.request)}`, R.LIMITS.joinPerIp, "joinLimit");
   const status = group.is_public ? "pending" : "active";
   const counts = await db.prepare(
     `SELECT COALESCE(SUM(status = 'active'), 0) AS active, COALESCE(SUM(status = 'pending'), 0) AS pending,
        COALESCE(SUM(lower(name) = lower(?2) AND status NOT IN ('removed', 'left')), 0) AS same FROM players WHERE group_id = ?1`)
     .bind(id, name).first();
-  if (counts.same) fail(409, "Die naam is al bezet in deze groep.");
-  if (counts.active >= R.MAX_PLAYERS) fail(409, "Deze groep is vol.");
-  if (status === "pending" && counts.pending >= R.MAX_REQUESTS) fail(409, "Er wachten al te veel mensen.");
+  if (counts.same) fail(409, "nameTaken");
+  if (counts.active >= R.MAX_PLAYERS) fail(409, "groupFull");
+  if (status === "pending" && counts.pending >= R.MAX_REQUESTS) fail(409, "tooManyWaiting");
   // Wie eerder zelf wegging, komt terug met zijn oude punten, maar sluit achteraan aan.
   await db.prepare(`INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined WHERE status = 'left'`)
     .bind(uuid(), id, name, hash, status, Date.now()).run();
   if (status === "pending")
-    c.ctx.waitUntil(notify(c.env, group, { only: [group.host_id] }, `${name} wil meedoen.`));
+    c.ctx.waitUntil(notify(c.env, group, { only: [group.host_id] }, "wantsIn", { name }));
   else await touch(db, id);
   return json({ status }, 201);
 });
@@ -226,21 +227,21 @@ route("POST", "/groups/:id/words", async (c, id) => {
   await member(c, id);
   await tick(c.env, c.ctx, id);
   const { me, group } = await member(c, id);
-  const word = clean(b.word, 40, "een woord");
+  const word = clean(b.word, 40, "word");
   const now = Date.now();
   const last = await currentWord(c.env.DB, id);
-  if (last?.status === "open") fail(409, `Er loopt al een woord: "${last.word}".`);
+  if (last?.status === "open") fail(409, "wordRunning", { word: last.word });
   if (!mayChoose(last, group, me, now))
-    fail(403, "Jij bent nu niet aan de beurt om een woord te kiezen.");
+    fail(403, "notYourTurn");
   try {
     await c.env.DB.prepare(
       "INSERT INTO words (id, group_id, word, chosen_by, created, expires, status) VALUES (?, ?, ?, ?, ?, ?, 'open')")
       .bind(uuid(), id, word, me.id, now, now + R.WORD_LIFETIME).run();
   } catch {
-    fail(409, "Net te laat: een ander koos eerder een woord.");
+    fail(409, "wordTooLate");
   }
   await touch(c.env.DB, id);
-  c.ctx.waitUntil(notify(c.env, group, { except: [me.id] }, `Nieuw woord: "${word}". Wie heeft hem?`));
+  c.ctx.waitUntil(notify(c.env, group, { except: [me.id] }, "newWord", { word }));
   return json({ ok: true }, 201);
 });
 
@@ -252,9 +253,9 @@ route("POST", "/groups/:id/words/:id/refuse", async (c, id, wordId) => {
   const { me } = await member(c, id);
   const db = c.env.DB;
   const word = await currentWord(db, id);
-  if (word?.id !== wordId || word.status !== "open") fail(409, "Dit woord loopt niet meer.");
-  if (word.chosen_by === me.id) fail(403, "Je kunt je eigen woord niet afkeuren.");
-  if ((await pendingPhotos(db, wordId)).length) fail(409, "Er is al een foto ingestuurd. Beoordeel die eerst.");
+  if (word?.id !== wordId || word.status !== "open") fail(409, "wordNotRunning");
+  if (word.chosen_by === me.id) fail(403, "ownWordRefuse");
+  if ((await pendingPhotos(db, wordId)).length) fail(409, "judgeFirst");
   if (b.refuse) {
     await db.prepare("INSERT INTO refusals VALUES (?, ?) ON CONFLICT DO NOTHING").bind(wordId, me.id).run();
     await tick(c.env, c.ctx, id);
@@ -270,14 +271,14 @@ route("POST", "/groups/:id/photos", async (c, id) => {
   const { me } = await member(c, id);
   await tick(c.env, c.ctx, id);
   const word = await currentWord(c.env.DB, id);
-  if (word?.status !== "open") fail(409, "Er loopt nu geen woord.");
-  if (word.chosen_by === me.id) fail(403, "Op je eigen woord kun je niet meespelen.");
-  if (received >= word.expires) fail(409, "Dit woord is vervallen.");
-  if (Number(c.request.headers.get("content-length") || 0) > R.MAX_PHOTO_BYTES) fail(413, "De foto is te groot.");
+  if (word?.status !== "open") fail(409, "noWord");
+  if (word.chosen_by === me.id) fail(403, "ownWordPlay");
+  if (received >= word.expires) fail(409, "wordExpired");
+  if (Number(c.request.headers.get("content-length") || 0) > R.MAX_PHOTO_BYTES) fail(413, "photoTooBig");
   const bytes = new Uint8Array(await c.request.arrayBuffer());
-  if (bytes.length > R.MAX_PHOTO_BYTES) fail(413, "De foto is te groot.");
-  if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) fail(400, "Dit is geen JPEG-foto.");
-  await limit(c.env.DB, `photo:${me.id}`, R.LIMITS.photosPerPlayer, "Je hebt vandaag te veel foto's gestuurd.");
+  if (bytes.length > R.MAX_PHOTO_BYTES) fail(413, "photoTooBig");
+  if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) fail(400, "notJpeg");
+  await limit(c.env.DB, `photo:${me.id}`, R.LIMITS.photosPerPlayer, "photoLimit");
   const photoId = uuid();
   await c.env.PHOTOS.put(photoId, bytes);
   try {
@@ -286,7 +287,7 @@ route("POST", "/groups/:id/photos", async (c, id) => {
       .bind(photoId, id, word.id, me.id, received, hold ? "held" : "pending").run();
   } catch {
     await c.env.PHOTOS.delete(photoId);
-    fail(409, "Je hebt al een foto bewaard of ingestuurd.");
+    fail(409, "photoExists");
   }
   await touch(c.env.DB, id);
   await tick(c.env, c.ctx, id);
@@ -302,7 +303,7 @@ route("POST", "/groups/:id/photos/:id/submit", async (c, id, photoId) => {
   const res = word?.status === "open" && now < word.expires && await c.env.DB.prepare(
     "UPDATE photos SET status = 'pending', created = ? WHERE id = ? AND word_id = ? AND player_id = ? AND status = 'held'")
     .bind(now, photoId, word.id, me.id).run();
-  if (!res || !res.meta.changes) fail(409, "Te laat: deze foto kan niet meer worden ingestuurd.");
+  if (!res || !res.meta.changes) fail(409, "submitTooLate");
   await touch(c.env.DB, id);
   await tick(c.env, c.ctx, id);
   return json({ ok: true });
@@ -312,7 +313,7 @@ route("DELETE", "/groups/:id/photos/:id", async (c, id, photoId) => {
   const { me } = await member(c, id);
   const res = await c.env.DB.prepare("UPDATE photos SET status = 'gone' WHERE id = ? AND group_id = ? AND player_id = ? AND status = 'held'")
     .bind(photoId, id, me.id).run();
-  if (!res.meta.changes) fail(409, "Alleen een bewaarde foto kun je weggooien.");
+  if (!res.meta.changes) fail(409, "heldOnly");
   await c.env.PHOTOS.delete(photoId);
   return json({ ok: true });
 });
@@ -322,7 +323,7 @@ route("GET", "/groups/:id/photos/:id", async (c, id, photoId) => {
   const row = await c.env.DB.prepare("SELECT 1 FROM photos WHERE id = ? AND group_id = ? AND (status != 'held' OR player_id = ?)")
     .bind(photoId, id, me.id).first();
   const object = row && (await c.env.PHOTOS.get(photoId));
-  if (!object) fail(404, "Foto niet gevonden.");
+  if (!object) fail(404, "photoGone");
   return new Response(object.body, {
     headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=86400", "x-content-type-options": "nosniff" },
   });
@@ -334,8 +335,8 @@ route("POST", "/groups/:id/photos/:id/vote", async (c, id, photoId) => {
   await tick(c.env, c.ctx, id);
   const word = await currentWord(c.env.DB, id);
   const [first] = word?.status === "open" ? await pendingPhotos(c.env.DB, word.id) : [];
-  if (first?.id !== photoId) fail(409, "Deze foto is niet meer te beoordelen.");
-  if (first.player_id === me.id) fail(403, "Je kunt niet op je eigen foto stemmen.");
+  if (first?.id !== photoId) fail(409, "voteClosed");
+  if (first.player_id === me.id) fail(403, "ownPhotoVote");
   await c.env.DB.prepare(
     "INSERT INTO votes VALUES (?1, ?2, ?3) ON CONFLICT (photo_id, player_id) DO UPDATE SET up = ?3")
     .bind(photoId, me.id, b.up ? 1 : 0).run();
@@ -351,8 +352,8 @@ route("POST", "/groups/:id/photos/:id/report", async (c, id, photoId) => {
   await tick(c.env, c.ctx, id);
   const db = c.env.DB;
   const photo = await db.prepare("SELECT * FROM photos WHERE id = ? AND group_id = ?").bind(photoId, id).first();
-  if (!["pending", "approved"].includes(photo?.status)) fail(409, "Deze foto is niet meer te melden.");
-  if (photo.player_id === me.id) fail(403, "Je kunt je eigen foto niet melden.");
+  if (!["pending", "approved"].includes(photo?.status)) fail(409, "reportClosed");
+  if (photo.player_id === me.id) fail(403, "ownPhotoReport");
   if (b.fake) {
     await db.prepare("INSERT INTO reports VALUES (?, ?) ON CONFLICT DO NOTHING").bind(photoId, me.id).run();
     await judgeReports(c.env, c.ctx, group, photo);
@@ -365,7 +366,7 @@ route("POST", "/groups/:id/photos/:id/report", async (c, id, photoId) => {
 // Reacties horen bij een woord en blijven staan als de ronde voorbij is.
 async function wordIn(c, groupId, wordId) {
   const word = await c.env.DB.prepare("SELECT * FROM words WHERE id = ? AND group_id = ?").bind(wordId, groupId).first();
-  return word ?? fail(404, "Dit woord bestaat niet (meer).");
+  return word ?? fail(404, "wordGone");
 }
 
 route("GET", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
@@ -381,9 +382,9 @@ route("POST", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
   const b = await body(c.request);
   const { me, group } = await member(c, id);
   const word = await wordIn(c, id, wordId);
-  const text = clean(b.text, R.MAX_COMMENT, "een reactie");
+  const text = clean(b.text, R.MAX_COMMENT, "comment");
   const db = c.env.DB;
-  await limit(db, `comment:${me.id}`, R.LIMITS.commentsPerPlayer, "Je hebt vandaag te veel reacties geplaatst.");
+  await limit(db, `comment:${me.id}`, R.LIMITS.commentsPerPlayer, "commentLimit");
   const commentId = uuid();
   await db.prepare("INSERT INTO comments (id, group_id, word_id, player_id, text, created) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(commentId, id, wordId, me.id, text, Date.now()).run();
@@ -392,15 +393,15 @@ route("POST", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
   const { results } = await db.prepare("SELECT DISTINCT player_id FROM comments WHERE word_id = ?").bind(wordId).all();
   const involved = new Set([word.chosen_by, word.winner_id, ...results.map((r) => r.player_id)]);
   involved.delete(me.id);
-  c.ctx.waitUntil(notify(c.env, group, { only: [...involved] }, `${me.name} over "${word.word}": ${text}`, `${wordId}:reacties`));
+  c.ctx.waitUntil(notify(c.env, group, { only: [...involved] }, "comment", { name: me.name, word: word.word, text }, `${wordId}:reacties`));
   return json({ id: commentId }, 201);
 });
 
 route("DELETE", "/groups/:id/comments/:id", async (c, id, commentId) => {
   const { me, group } = await member(c, id);
   const comment = await c.env.DB.prepare("SELECT player_id FROM comments WHERE id = ? AND group_id = ?").bind(commentId, id).first();
-  if (!comment) fail(404, "Deze reactie bestaat niet (meer).");
-  if (comment.player_id !== me.id && group.host_id !== me.id) fail(403, "Je kunt alleen je eigen reacties verwijderen.");
+  if (!comment) fail(404, "commentGone");
+  if (comment.player_id !== me.id && group.host_id !== me.id) fail(403, "ownCommentsOnly");
   await c.env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(commentId).run();
   return json({ ok: true });
 });
@@ -431,7 +432,7 @@ route("POST", "/groups/:id/leave", async (c, id) => {
     await touch(db, id);
     const { host_id } = await db.prepare("SELECT host_id FROM groups WHERE id = ?").bind(id).first();
     if (host_id !== group.host_id)
-      c.ctx.waitUntil(notify(c.env, group, { only: [host_id] }, `${me.name} is weg. Jij bent nu de spelleider.`, `${id}:spelleider`));
+      c.ctx.waitUntil(notify(c.env, group, { only: [host_id] }, "hostLeft", { name: me.name }, `${id}:spelleider`));
   }
   return json({ ok: true });
 });
@@ -439,11 +440,11 @@ route("POST", "/groups/:id/leave", async (c, id) => {
 route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
   const b = await body(c.request);
   const { me, group } = await host(c, id);
-  if (playerId === me.id) fail(400, "Dit kan niet met jezelf.");
+  if (playerId === me.id) fail(400, "notYourself");
   const db = c.env.DB;
   if (b.action === "accept") {
     const n = await db.prepare("SELECT COUNT(*) AS n FROM players WHERE group_id = ? AND status = 'active'").bind(id).first();
-    if (n.n >= R.MAX_PLAYERS) fail(409, "Deze groep is vol.");
+    if (n.n >= R.MAX_PLAYERS) fail(409, "groupFull");
     await db.prepare("UPDATE players SET status = 'active' WHERE id = ? AND group_id = ? AND status = 'pending'")
       .bind(playerId, id).run();
     await touch(db, id);
@@ -452,31 +453,38 @@ route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
   } else if (b.action === "host") {
     const res = await db.prepare(`UPDATE groups SET host_id = ?1 WHERE id = ?2 AND host_id = ?3
         AND EXISTS (SELECT 1 FROM players WHERE id = ?1 AND group_id = ?2 AND status = 'active')`).bind(playerId, id, me.id).run();
-    if (!res.meta.changes) fail(409, "Deze speler doet niet mee.");
+    if (!res.meta.changes) fail(409, "notPlaying");
     await touch(db, id);
-    c.ctx.waitUntil(notify(c.env, group, { only: [playerId] }, `${me.name} heeft jou spelleider gemaakt.`, `${id}:spelleider`));
-  } else fail(400, "Onbekende actie.");
+    c.ctx.waitUntil(notify(c.env, group, { only: [playerId] }, "madeHost", { name: me.name }, `${id}:spelleider`));
+  } else fail(400, "unknownAction");
   return json({ ok: true });
 });
 
 route("POST", "/groups/:id/name", async (c, id) => {
   const b = await body(c.request);
   const { me } = await member(c, id);
-  const name = clean(b.player, 20, "je naam");
+  const name = clean(b.player, 20, "name");
   const res = await c.env.DB.prepare(
     `UPDATE players SET name = ?1 WHERE id = ?2 AND NOT EXISTS
        (SELECT 1 FROM players WHERE group_id = ?3 AND id != ?2 AND status NOT IN ('removed', 'left') AND lower(name) = lower(?1))`)
     .bind(name, me.id, id).run();
-  if (!res.meta.changes) fail(409, "Die naam is al bezet in deze groep.");
+  if (!res.meta.changes) fail(409, "nameTaken");
   return json({ ok: true });
 });
 
 route("POST", "/groups/:id/push", async (c, id) => {
   const b = await body(c.request);
   const { me } = await member(c, id);
-  if (b.subscription && !validSubscription(b.subscription)) fail(400, "Meldingen worden niet ondersteund op dit toestel.");
+  if (b.subscription && !validSubscription(b.subscription)) fail(400, "noPush");
   await c.env.DB.prepare("UPDATE players SET push = ? WHERE id = ?")
-    .bind(b.subscription ? JSON.stringify(b.subscription) : null, me.id).run();
+    .bind(b.subscription ? JSON.stringify({ ...b.subscription, lang: langOf(c.request) }) : null, me.id).run();
+  return json({ ok: true });
+});
+
+// Andere taal gekozen: ook de meldingen die al aanstaan.
+route("POST", "/language", async (c) => {
+  await c.env.DB.prepare("UPDATE players SET push = json_set(push, '$.lang', ?) WHERE token_hash = ? AND push IS NOT NULL")
+    .bind(langOf(c.request), await tokenHash(c.request)).run();
   return json({ ok: true });
 });
 
@@ -495,11 +503,11 @@ export default {
         const match = request.method === method && pathname.match(pattern);
         if (match) return await handler({ request, env, ctx }, ...match.slice(1));
       }
-      return json({ error: "Niet gevonden." }, 404);
+      return json({ error: translate(langOf(request), "error.notFound") }, 404);
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError) return json({ error: translate(langOf(request), `error.${e.key}`, e.params) }, e.status);
       console.error(e);
-      return json({ error: "Er ging iets mis." }, 500);
+      return json({ error: translate(langOf(request), "error.generic") }, 500);
     }
   },
 

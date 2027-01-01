@@ -1,5 +1,6 @@
 // Een foto groot bekijken: knijpen of scrollen om te zoomen, slepen om te schuiven, dubbeltik om te wisselen.
 import { h } from "./dom.js";
+import { t } from "./i18n.js";
 
 const MAX_ZOOM = 6;
 
@@ -68,8 +69,8 @@ export function openViewer(src, caption) {
     removeEventListener("hashchange", close);
     removeEventListener("resize", show);
     dialog.remove();
-  } }, h("div", { class: "viewer-bar" }, h("strong", {}, caption), h("button", { "aria-label": "Uitzoomen", onclick: () => zoomTo(zoom / 1.5) }, "−"),
-    h("button", { "aria-label": "Inzoomen", onclick: () => zoomTo(zoom * 1.5) }, "+"), h("button", { "aria-label": "Sluiten", onclick: close }, "✕")), stage);
+  } }, h("div", { class: "viewer-bar" }, h("strong", {}, caption), h("button", { "aria-label": t("viewer.out"), onclick: () => zoomTo(zoom / 1.5) }, "−"),
+    h("button", { "aria-label": t("viewer.in"), onclick: () => zoomTo(zoom * 1.5) }, "+"), h("button", { "aria-label": t("close"), onclick: close }, "✕")), stage);
   addEventListener("hashchange", close);
   addEventListener("resize", show);
   document.body.append(dialog);

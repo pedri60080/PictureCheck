@@ -1,4 +1,5 @@
 import { h } from "./dom.js";
+import { LANGUAGES, chooseLang, intl, lang, t, tn } from "./i18n.js";
 import { fileToJpeg, openCamera } from "./camera.js";
 import { openViewer } from "./viewer.js";
 
@@ -25,11 +26,11 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installProm
 async function api(path, { method = "GET", json, photo } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, ...(json && { "content-type": "application/json" }), ...(photo && { "content-type": "image/jpeg" }) },
+    headers: { authorization: `Bearer ${token}`, "x-lang": lang(), ...(json && { "content-type": "application/json" }), ...(photo && { "content-type": "image/jpeg" }) },
     body: json ? JSON.stringify(json) : photo,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || "Er ging iets mis."), { status: res.status });
+  if (!res.ok) throw Object.assign(new Error(data.error || t("error")), { status: res.status });
   return data;
 }
 
@@ -51,8 +52,8 @@ function image(group, photo, cls, caption) {
   if (!images.has(photo))
     images.set(photo, fetch(`/api/groups/${group}/photos/${photo}`, { headers: { authorization: `Bearer ${token}` } })
       .then((r) => (r.ok ? r.blob() : Promise.reject())).then((b) => URL.createObjectURL(b)));
-  images.get(photo).then((src) => (el.src = src), () => { images.delete(photo); el.alt = "Foto niet meer beschikbaar"; });
-  return h("button", { class: "open-photo", "aria-label": `${caption}, groot bekijken`, onclick: () => el.src && openViewer(el.src, caption) }, el);
+  images.get(photo).then((src) => (el.src = src), () => { images.delete(photo); el.alt = t("photo.gone"); });
+  return h("button", { class: "open-photo", "aria-label": t("photo.view", { caption }), onclick: () => el.src && openViewer(el.src, caption) }, el);
 }
 
 const field = (placeholder, max, value = "") => h("input", { type: "text", placeholder, maxlength: max, value, autocomplete: "off" });
@@ -73,30 +74,30 @@ const form = (button, onsubmit, ...children) => {
 };
 const duration = (ms) => {
   const m = Math.max(0, Math.ceil(ms / 60000));
-  return m >= 60 ? `${Math.floor(m / 60)} u ${m % 60} min` : `${m} min`;
+  return m >= 60 ? t("time.hm", { h: Math.floor(m / 60), m: m % 60 }) : t("time.m", { m });
 };
 // 6:48 minuten, of vanaf een uur 1:06:48 uur.
 const countdown = (ms) => {
   const s = Math.max(0, Math.ceil(ms / 1000)), pad = (n) => String(n).padStart(2, "0");
   const minutes = Math.floor(s / 60);
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(s % 60)} uur` : `${minutes}:${pad(s % 60)} minuten`;
+  return minutes >= 60 ? t("time.hours", { time: `${Math.floor(minutes / 60)}:${pad(minutes % 60)}:${pad(s % 60)}` }) : t("time.minutes", { time: `${minutes}:${pad(s % 60)}` });
 };
-const when = (ms) => new Date(ms).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const when = (ms) => new Date(ms).toLocaleString(intl(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
 // Het deelmenu van de telefoon bestaat alleen via https. Anders: link tonen en meteen kopiëren.
 async function share(url, title, whatsapp = false) {
   if (navigator.share) return navigator.share({ title, url }).catch(() => {});
-  const link = h("input", { type: "text", readonly: true, value: url, "aria-label": "Link", onclick: () => link.select() });
+  const link = h("input", { type: "text", readonly: true, value: url, "aria-label": t("share.link"), onclick: () => link.select() });
   const status = h("p", { class: "muted", role: "status" });
   const copy = () => {
     link.focus();
     link.setSelectionRange(0, url.length);
     // execCommand is verouderd, maar werkt als enige ook via http.
-    status.textContent = document.execCommand("copy") ? "Link gekopieerd. Plak hem in een bericht." : "Houd de link ingedrukt om hem te kopiëren.";
+    status.textContent = document.execCommand("copy") ? t("share.copied") : t("share.holdToCopy");
   };
   const dialog = h("dialog", { onclose: () => dialog.remove() }, h("h2", {}, title), link, status,
-    h("button", { class: "big", onclick: copy }, "Kopieer link"),
-    whatsapp && h("a", { class: "button", href: `https://wa.me/?text=${encodeURIComponent(`${title}: ${url}`)}`, target: "_blank", rel: "noopener" }, "Stuur via WhatsApp"),
-    h("button", { class: "big plain", onclick: () => dialog.close() }, "Sluiten"));
+    h("button", { class: "big", onclick: copy }, t("share.copy")),
+    whatsapp && h("a", { class: "button", href: `https://wa.me/?text=${encodeURIComponent(`${title}: ${url}`)}`, target: "_blank", rel: "noopener" }, t("share.whatsapp")),
+    h("button", { class: "big plain", onclick: () => dialog.close() }, t("close")));
   document.body.append(dialog);
   dialog.showModal();
   copy();
@@ -104,7 +105,7 @@ async function share(url, title, whatsapp = false) {
 
 // ---------- start ----------
 // Een knop die pas na een tik plaatsmaakt voor het onderdeel zelf.
-function reveal(label, cls, build, close = "Annuleren") {
+function reveal(label, cls, build, close = t("cancel")) {
   const button = h("button", { class: `big reveal ${cls}`, onclick: () => {
     const panel = build(h("button", { class: "big plain", type: "button", onclick: () => { panel.replaceWith(button); button.focus(); } }, close));
     button.replaceWith(panel);
@@ -113,12 +114,12 @@ function reveal(label, cls, build, close = "Annuleren") {
 }
 
 function newGroup(cancel) {
-  const name = field("Jouw naam", 20, store.get("pc_name") || "");
-  const groupName = field("Naam van de groep", 40);
+  const name = field(t("name"), 20, store.get("pc_name") || "");
+  const groupName = field(t("newGroup.name"), 40);
   const isPublic = h("input", { type: "checkbox" });
   const widget = h("div");
   let turnstileToken = "", widgetId;
-  const panel = section("Nieuwe groep", form("Groep aanmaken", async () => {
+  const panel = section(t("newGroup.title"), form(t("newGroup.create"), async () => {
     store.set("pc_name", name.value.trim());
     try {
       const { id } = await api("/groups", { method: "POST", json: { name: groupName.value, player: name.value, isPublic: isPublic.checked, turnstile: turnstileToken } });
@@ -127,43 +128,44 @@ function newGroup(cancel) {
       if (widgetId !== undefined) window.turnstile.reset(widgetId);
       throw e;
     }
-  }, name, groupName, h("label", { class: "check" }, isPublic, "Open groep: zichtbaar in de lijst, meedoen na jouw akkoord"), widget), cancel);
+  }, name, groupName, h("label", { class: "check" }, isPublic, t("newGroup.public")), widget), cancel);
   if (config.turnstile) run(async () => {
     await loadScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit")
-      .catch(() => { throw new Error("De botcontrole kon niet laden. Probeer het opnieuw."); });
+      .catch(() => { throw new Error(t("newGroup.botFailed")); });
     if (panel.isConnected)
-      widgetId = window.turnstile.render(widget, { sitekey: config.turnstile, callback: (t) => (turnstileToken = t) });
+      widgetId = window.turnstile.render(widget, { sitekey: config.turnstile, callback: (value) => (turnstileToken = value) });
   });
   return panel;
 }
 
 const saveLink = () => h("button", { class: "plain small", type: "button",
-  onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, "Mijn PictureCheck-herstellink")) }, "Bewaar mijn herstellink");
+  onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, t("restore.share"))) }, t("restore.save"));
 
 // Op een iPhone heeft de app op het beginscherm een eigen opslag. Wie al speelt, heeft daar de herstellink nodig.
-const iphoneHelp = (playing) => (close) => section("Als app op je iPhone", h("ol", { class: "guide" },
-  playing && h("li", {}, "Speel je al mee? Kopieer dan eerst je persoonlijke link. Deel hem met niemand. ", h("br"), saveLink()),
-  h("li", {}, "Open deze pagina in ", h("strong", {}, "Safari"), "."),
-  h("li", {}, "Tik op ", h("strong", {}, "Deel"), ", het vierkantje met de pijl omhoog. Zie je dat niet? Tik dan eerst op de drie puntjes."),
-  h("li", {}, "Kies ", h("strong", {}, "Zet op beginscherm"), " en tik op ", h("strong", {}, "Voeg toe"), "."),
-  playing && h("li", {}, "Open PictureCheck vanaf je beginscherm, tik onderaan op ", h("strong", {}, "Herstellen"), " en plak je link. Je groepen en punten staan er dan weer.")),
-  h("p", { class: "muted" }, "Daarna open je het spel als een gewone app en kun je meldingen aanzetten."), close);
+const rich = (key) => t(key).split("**").map((part, i) => (i % 2 ? h("strong", {}, part) : part)); // **vet**
+const iphoneHelp = (playing) => (close) => section(t("iphone.title"), h("ol", { class: "guide" },
+  playing && h("li", {}, t("iphone.copy"), h("br"), saveLink()),
+  h("li", {}, rich("iphone.safari")),
+  h("li", {}, rich("iphone.share")),
+  h("li", {}, rich("iphone.add")),
+  playing && h("li", {}, rich("iphone.restore"))),
+  h("p", { class: "muted" }, t("iphone.done")), close);
 
 function restorePlayer(cancel) {
-  const link = field("Plak hier je herstellink", 200);
-  return section("Herstellen", h("p", { class: "muted" }, "Bewaar je persoonlijke link om op een ander toestel (of in de app op je beginscherm) verder te spelen. Deel hem met niemand."),
+  const link = field(t("restore.paste"), 200);
+  return section(t("restore.title"), h("p", { class: "muted" }, t("restore.info")),
     saveLink(),
-    form("Herstellen", async () => {
+    form(t("restore.title"), async () => {
       const found = link.value.match(/#\/herstel\/([0-9a-f-]{36})/);
-      if (!found) throw new Error("Dit is geen herstellink.");
+      if (!found) throw new Error(t("restore.invalid"));
       location.hash = `#/herstel/${found[1]}`;
     }, link), cancel);
 }
 
 const steps = () => h("ol", { class: "steps" }, [
-  ["💡", "Kies een woord", "Een pen? Makkelijk. Een zwarte zwaan? Succes!"],
-  ["📸", "Maak de foto", "Zoek het op en steek je pink in beeld. Zo ziet iedereen dat de foto echt van jou is."],
-  ["👍", "Laat de groep stemmen", "Genoeg duimen omhoog? Dan win jij de punten en kies jij het volgende woord."],
+  ["💡", t("home.step1"), t("home.step1text")],
+  ["📸", t("home.step2"), t("home.step2text")],
+  ["👍", t("home.step3"), t("home.step3text")],
 ].map(([icon, title, text]) => h("li", {}, h("span", { class: "icon", "aria-hidden": "true" }, icon), h("h3", {}, title), h("p", {}, text))));
 
 // De voorpagina: je eigen groepen bovenaan, daaronder het spel in het kort.
@@ -174,33 +176,33 @@ async function home() {
   if (gen !== generation) return;
   const others = open.filter((g) => !mine.some((m) => m.id === g.id));
   app.replaceChildren(h("div", { class: "home" },
-    mine.length > 0 && section("Mijn groepen", mine.map((g) => h("div", { class: "row" },
-      h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted now" }, g.status === "pending" ? "wacht op akkoord" : g.word ?? "nog geen woord")))),
+    mine.length > 0 && section(t("home.mine"), mine.map((g) => h("div", { class: "row" },
+      h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted now" }, g.status === "pending" ? t("home.pending") : g.word ?? t("home.noWord"))))),
     h("div", { class: "promo" },
       h("div", {},
-        h("h1", {}, "Zie het. Schiet het.", h("br"), "Pink erbij!"),
-        h("p", {}, "Het fotospel voor vrienden, familie en collega's. Eén woord, en de jacht is open."),
-        reveal("Start een groep", "sun", newGroup),
-        h("p", { class: "small" }, "Gratis, zonder account en zonder app store.")),
+        h("h1", {}, t("home.head1"), h("br"), t("home.head2")),
+        h("p", {}, t("home.intro")),
+        reveal(t("home.start"), "sun", newGroup),
+        h("p", { class: "small" }, t("home.free"))),
       h("figure", {},
-        h("img", { src: "/voorbeeld.svg", alt: "Voorbeeld: een foto van een zwarte zwaan met een pink in beeld", width: 400, height: 260 }),
-        h("figcaption", {}, h("strong", {}, "Zwarte zwaan"), h("span", {}, "👍 4"), h("span", { class: "points" }, "+41")))),
-    h("h2", {}, "Zo werkt het"),
+        h("img", { src: "/voorbeeld.svg", alt: t("home.exampleAlt"), width: 400, height: 260 }),
+        h("figcaption", {}, h("strong", {}, t("home.exampleWord")), h("span", {}, "👍 4"), h("span", { class: "points" }, "+41")))),
+    h("h2", {}, t("home.how")),
     steps(),
     h("section", { class: "gamble" },
-      h("h2", {}, "Insturen of pokeren? 🃏"),
-      h("p", {}, "Hoe langer een woord openstaat, hoe meer je foto waard is. Bewaar hem dus gerust nog even. Maar stuurt een ander eerder een goede foto in, dan heb jij niets."),
-      h("div", { class: "bars", role: "img", "aria-label": "Direct 1 punt, na 6 uur 20, na 12 uur 33, na 20 uur 50 punten" },
-        [["a", 1, "direct"], ["b", 20, "6 uur"], ["c", 33, "12 uur"], ["d", 50, "20 uur"]].map(([size, points, label]) =>
+      h("h2", {}, t("home.hold")),
+      h("p", {}, t("home.holdText")),
+      h("div", { class: "bars", role: "img", "aria-label": t("home.bars") },
+        [["a", 1, t("home.now")], ["b", 20, t("home.hours", { n: 6 })], ["c", 33, t("home.hours", { n: 12 })], ["d", 50, t("home.hours", { n: 20 })]].map(([size, points, label]) =>
           h("div", {}, h("strong", {}, `${points}`), h("span", { class: `bar ${size}` }), h("span", { class: "muted" }, label))))),
     h("div", { class: "facts" },
-      section("Kies slim 🎯", h("p", {}, "Haalt iemand jouw woord, dan krijg jij de helft van de punten. Lukt het niemand, dan kost het je er 10. Keurt de groep je woord af, dan mag iedereen een nieuw kiezen.")),
-      section("Vals spelen? 🚩", h("p", {}, "Meld een foto als fake. Vindt de groep dat ook, dan kost dat de maker punten."))),
-    reveal("Start een groep", "", newGroup),
-    others.length > 0 && section("Of doe mee met een open groep", others.map((g) => h("div", { class: "row" },
-      h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, `${g.players} ${g.players === 1 ? "speler" : "spelers"}`)))),
-    !installed && reveal("📱 Zet als app op je iPhone", "plain", iphoneHelp(mine.length > 0), "Sluiten"),
-    reveal("Herstellen", "plain", restorePlayer),
+      section(t("home.smart"), h("p", {}, t("home.smartText"))),
+      section(t("home.cheat"), h("p", {}, t("home.cheatText")))),
+    reveal(t("home.start"), "", newGroup),
+    others.length > 0 && section(t("home.open"), others.map((g) => h("div", { class: "row" },
+      h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, tn("home.players", g.players))))),
+    !installed && reveal(t("iphone.button"), "plain", iphoneHelp(mine.length > 0), t("close")),
+    reveal(t("restore.title"), "plain", restorePlayer),
   ));
 }
 const scripts = new Map();
@@ -238,11 +240,11 @@ function joinPage(id, invite) {
   if (shown === key) return;
   shown = key;
   if (invite.status === "pending")
-    return app.replaceChildren(h("h1", {}, invite.name), section("Even geduld", h("p", {}, "Je aanvraag ligt bij de spelleider.")));
+    return app.replaceChildren(h("h1", {}, invite.name), section(t("join.wait"), h("p", {}, t("join.waitText"))));
   if (invite.status === "removed")
-    return app.replaceChildren(h("h1", {}, invite.name), section("", h("p", {}, "Je bent uit deze groep verwijderd.")));
-  const name = field("Jouw naam", 20, store.get("pc_name") || "");
-  app.replaceChildren(h("h1", {}, invite.name), section("Meedoen", form(invite.isPublic ? "Vraag om mee te doen" : "Meedoen", async () => {
+    return app.replaceChildren(h("h1", {}, invite.name), section("", h("p", {}, t("join.removed"))));
+  const name = field(t("name"), 20, store.get("pc_name") || "");
+  app.replaceChildren(h("h1", {}, invite.name), section(t("join.title"), form(invite.isPublic ? t("join.ask") : t("join.title"), async () => {
     store.set("pc_name", name.value.trim());
     await api(`/groups/${id}/join`, { method: "POST", json: { player: name.value } });
     shown = "";
@@ -252,7 +254,7 @@ function joinPage(id, invite) {
 
 function render(id, data) {
   const { group, me, word, players, photos, attempts, requests, history } = data;
-  const nameOf = (pid) => players.find((p) => p.id === pid)?.name ?? "Oud-speler";
+  const nameOf = (pid) => players.find((p) => p.id === pid)?.name ?? t("formerPlayer");
   const act = (path, options) => run(async () => { await api(`/groups/${id}${path}`, options); shown = ""; await refresh(); });
   const sendPhoto = (blob, hold) => act(`/photos${hold ? "?hold=1" : ""}`, { method: "POST", photo: blob });
   const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
@@ -265,24 +267,24 @@ function render(id, data) {
   };
   const ballot = (key, rows, withdraw) => openVotes.has(key) && h("div", { class: "ballot" },
     rows.filter(([, list]) => list.length).map(([label, list]) => h("p", {}, `${label} ${names(list)}`)),
-    withdraw && h("button", { class: "small plain", onclick: () => { openVotes.delete(key); withdraw(); } }, "Trek mijn stem in"));
+    withdraw && h("button", { class: "small plain", onclick: () => { openVotes.delete(key); withdraw(); } }, t("votes.withdraw")));
   const thumbs = (votes) => [["👍", true], ["👎", false]].map(([label, up]) => [label, votes.filter((v) => v.up === up).map((v) => v.playerId)]);
-  const silent = (maker, voted) => ["Nog niet gestemd:", players.map((p) => p.id).filter((pid) => pid !== maker && !voted.includes(pid))];
+  const silent = (maker, voted) => [t("votes.silent"), players.map((p) => p.id).filter((pid) => pid !== maker && !voted.includes(pid))];
   const reportButton = (photo, maker, { reports, reporters, myReport: mine, penalty }, won) => {
     const key = `fake:${photo}`, send = (fake) => act(`/photos/${photo}/report`, { method: "POST", json: { fake } });
     return [h("button", {
       class: `small ${mine ? "on" : "plain"}`, "aria-pressed": String(mine),
       onclick: () => {
         if (reporters) return toggleVotes(key); // al gemeld, of je eigen foto
-        if (!confirm(`Foto van ${maker} melden als fake? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "melding" : "meldingen"} kost dat ${maker} ${penalty} punten${won ? " en vervallen de punten van deze foto" : ""}.`)) return;
+        if (!confirm(`${tn("fake.confirm", data.reportsNeeded, { name: maker, penalty })}${won ? ` ${t("fake.confirmWon")}` : ""}`)) return;
         openVotes.add(key);
         send(true);
       },
-    }, `🚩 Fake ${reports}/${data.reportsNeeded}`), reporters && ballot(key, [["Gemeld door", reporters]], mine && (() => send(false)))];
+    }, t("fake.button", { n: reports, needed: data.reportsNeeded })), reporters && ballot(key, [[t("votes.reportedBy"), reporters]], mine && (() => send(false)))];
   };
   const outcome = (w) => w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}`
-    : w.status === "fake" ? `${nameOf(w.winnerId)}: fake! ${w.points}, gemeld door ${names(w.reporters)}` : w.status === "refused" ? `afgekeurd door ${names(w.refusers)}` : "niet gehaald";
-  const invite = () => h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, `Speel mee met ${group.name}`, true)) }, "Nodig anderen uit");
+    : w.status === "fake" ? t("outcome.fake", { name: nameOf(w.winnerId), points: w.points, names: names(w.reporters) }) : w.status === "refused" ? t("outcome.refused", { names: names(w.refusers) }) : t("outcome.expired");
+  const invite = () => h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, t("invite.share", { group: group.name }), true)) }, t("invite.button"));
   const toBottom = () => scrollTo(0, document.documentElement.scrollHeight);
   const thread = (wordId, follow) => {
     const list = h("div", { class: "messages" });
@@ -290,11 +292,11 @@ function render(id, data) {
       const found = threads.get(wordId);
       list.replaceChildren(...(found ?? []).map((c) => h("div", { class: `message ${c.playerId === me.id ? "own" : ""}` },
         h("p", { class: "muted" }, c.playerId === me.id ? when(c.created) : `${c.name}, ${when(c.created)}`,
-          (c.playerId === me.id || me.isHost) && h("button", { class: "delete", "aria-label": `Verwijder reactie van ${c.name}`, onclick: () => {
-            if (confirm("Deze reactie verwijderen?")) act(`/comments/${c.id}`, { method: "DELETE" });
+          (c.playerId === me.id || me.isHost) && h("button", { class: "delete", "aria-label": t("chat.delete", { name: c.name }), onclick: () => {
+            if (confirm(t("chat.deleteConfirm"))) act(`/comments/${c.id}`, { method: "DELETE" });
           } }, "🗑️")),
         h("p", {}, c.text))));
-      if (found && !found.length) list.append(h("p", { class: "muted center" }, "Nog geen reacties."));
+      if (found && !found.length) list.append(h("p", { class: "muted center" }, t("chat.empty")));
     };
     draw();
     api(`/groups/${id}/words/${wordId}/comments`).then((found) => {
@@ -303,8 +305,8 @@ function render(id, data) {
       draw();
       if (follow && more && tab === "chat") toBottom();
     }, () => {});
-    const input = draft(wordId, field("Schrijf een reactie", 300));
-    const send = h("button", {}, "Stuur");
+    const input = draft(wordId, field(t("chat.write"), 300));
+    const send = h("button", {}, t("chat.send"));
     return h("div", { class: "thread" }, list, h("form", { class: "composer", onsubmit: async (e) => {
       e.preventDefault();
       send.disabled = true;
@@ -320,10 +322,10 @@ function render(id, data) {
   };
   const parts = [], chat = [], ranking = [], settings = []; // de tabbladen
 
-  if (requests.length) parts.push(section("Willen meedoen", requests.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
+  if (requests.length) parts.push(section(t("requests.title"), requests.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
     h("div", { class: "actions" },
-      h("button", { class: "small", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "accept" } }) }, "Akkoord"),
-      h("button", { class: "small plain", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } }) }, "Weiger"))))));
+      h("button", { class: "small", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "accept" } }) }, t("requests.accept")),
+      h("button", { class: "small plain", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } }) }, t("requests.refuse")))))));
 
   clearInterval(ticker);
   if (word) {
@@ -345,42 +347,42 @@ function render(id, data) {
     const judging = photos.length > 0;
     const refuse = (on) => act(`/words/${word.id}/refuse`, { method: "POST", json: { refuse: on } });
     parts.push(h("section", { class: `hero ${judging ? "compact" : ""}` },
-      h("p", { class: "muted center" }, `Gekozen door ${nameOf(word.chosenBy)}`),
+      h("p", { class: "muted center" }, t("word.chosenBy", { name: nameOf(word.chosenBy) })),
       h("p", { class: "word" }, word.word),
-      left > 0 && judging ? (word.canSubmit || word.held) && h("p", { class: "muted center" }, `Insturen kan nog: ${word.points} ${word.points === 1 ? "punt" : "punten"}, nog `, timeLeft)
+      left > 0 && judging ? (word.canSubmit || word.held) && h("p", { class: "muted center" }, t("word.canStill", { points: tn("points", word.points) }), timeLeft)
         : left > 0 ? [h("div", { class: "stats" },
-        h("p", {}, h("strong", {}, `${word.points}`), word.points === 1 ? "punt waard" : "punten waard"),
-        h("p", {}, timeLeft, "te gaan")),
-        h("p", { class: "muted center" }, word.next ? [`${word.next.points} punten waard over `, nextUp] : "Meer punten wordt het niet")]
-        : h("p", { class: "muted center" }, "De tijd is om, de foto's worden nog beoordeeld"),
-      word.canSubmit && h("button", { class: `big ${judging ? "plain" : ""}`, onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
-      word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
-      word.chosenBy === me.id && !judging && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`),
+        h("p", {}, h("strong", {}, `${word.points}`), tn("word.worth", word.points)),
+        h("p", {}, timeLeft, t("word.left"))),
+        h("p", { class: "muted center" }, word.next ? [t("word.next", { n: word.next.points }), nextUp] : t("word.max"))]
+        : h("p", { class: "muted center" }, t("word.over")),
+      word.canSubmit && h("button", { class: `big ${judging ? "plain" : ""}`, onclick: () => openCamera(word.word, sendPhoto) }, t("word.shoot")),
+      word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, t("word.pick"))],
+      word.chosenBy === me.id && !judging && h("p", { class: "muted center" }, t("word.yours", { points: tn("points", word.bonus), penalty: word.tooHard })),
       (word.canRefuse || (word.refusers && word.refusals > 0)) && h("div", { class: "center refuse" }, h("button", { class: `small ${word.myRefusal ? "on" : "plain"}`, "aria-pressed": String(word.myRefusal), onclick: () => {
         if (word.refusers) return toggleVotes(word.id); // al gestemd, of je eigen woord
-        if (!confirm(`"${word.word}" afkeuren? Bij ${word.refusalsNeeded} ${word.refusalsNeeded === 1 ? "stem" : "stemmen"} vervalt het woord en mag iedereen een nieuw woord kiezen. De eerste wint.${word.held ? " Je bewaarde foto telt dan niet meer." : ""}`)) return;
+        if (!confirm(`${tn("word.refuseConfirm", word.refusalsNeeded, { word: word.word })}${word.held ? ` ${t("word.refuseHeld")}` : ""}`)) return;
         openVotes.add(word.id);
         refuse(true);
-      } }, `🚫 Woord afkeuren ${word.refusals}/${word.refusalsNeeded}`),
-      word.refusers && ballot(word.id, [["Afgekeurd door", word.refusers], silent(word.chosenBy, word.refusers)], word.myRefusal && word.canRefuse && (() => refuse(false))))));
-    if (word.held) parts.push(section("🃏 Je pokert",
-      image(id, word.held, "photo", `Jouw bewaarde foto van "${word.word}"`),
-      h("p", { class: "muted" }, "Alleen jij ziet deze foto. Later insturen levert meer punten op, maar wint een ander eerder of is de tijd om, dan krijg je niets."),
-      left > 0 && h("button", { class: "big", onclick: () => act(`/photos/${word.held}/submit`, { method: "POST" }) }, "Nu insturen"),
+      } }, t("word.refuse", { n: word.refusals, needed: word.refusalsNeeded })),
+      word.refusers && ballot(word.id, [[t("votes.refusedBy"), word.refusers], silent(word.chosenBy, word.refusers)], word.myRefusal && word.canRefuse && (() => refuse(false))))));
+    if (word.held) parts.push(section(t("held.title"),
+      image(id, word.held, "photo", t("held.caption", { word: word.word })),
+      h("p", { class: "muted" }, t("held.info")),
+      left > 0 && h("button", { class: "big", onclick: () => act(`/photos/${word.held}/submit`, { method: "POST" }) }, t("held.submit")),
       h("button", { class: "big plain", onclick: () => {
-        if (confirm("Deze foto weggooien? Je kunt daarna een nieuwe maken.")) act(`/photos/${word.held}`, { method: "DELETE" });
-      } }, "Weggooien")));
+        if (confirm(t("held.discardConfirm"))) act(`/photos/${word.held}`, { method: "DELETE" });
+      } }, t("held.discard"))));
   } else if (data.canChoose) {
-    const input = draft(id, field("Bijvoorbeeld: zwaan", 40));
+    const input = draft(id, field(t("word.example"), 40));
     const done = async () => {
       input.value = "";
       drafts.delete(id);
       shown = "";
       await refresh();
     };
-    parts.push(section(data.refused ? "Wie kiest het eerst?" : "Jij mag het woord kiezen",
-      data.refused && h("p", {}, `"${data.refused}" is afgekeurd. Iedereen mag nu een nieuw woord kiezen. De eerste wint.`),
-      form("Start", async () => {
+    parts.push(section(data.refused ? t("word.race") : t("word.choose"),
+      data.refused && h("p", {}, t("word.raceText", { word: data.refused })),
+      form(t("word.start"), async () => {
         try {
           await api(`/groups/${id}/words`, { method: "POST", json: { word: input.value } });
         } catch (e) {
@@ -390,7 +392,7 @@ function render(id, data) {
         await done();
       }, input)));
   } else {
-    parts.push(section("", h("p", { class: "center" }, `Wachten op ${nameOf(group.pickerId)} voor een nieuw woord.`)));
+    parts.push(section("", h("p", { class: "center" }, t("word.waiting", { name: nameOf(group.pickerId) }))));
   }
 
   for (const p of photos) {
@@ -401,11 +403,11 @@ function render(id, data) {
       openVotes.add(p.id);
       act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
     };
-    parts.push(section(own ? "Jouw foto" : `Foto van ${nameOf(p.playerId)}`,
-      image(id, p.id, "photo", `"${word.word}" van ${nameOf(p.playerId)}`),
-      !p.inReview ? h("p", { class: "muted" }, "In de wachtrij achter een eerdere foto.")
-        : [h("p", { class: "muted" }, "Zie je het woord én een pink? Zonder stemmen beslist de tijd: na 2 uur goedgekeurd."),
-          own ? h("button", { class: "small plain", "aria-label": `Wie stemde wat? ${p.up} omhoog, ${p.down} omlaag`, "aria-expanded": String(openVotes.has(p.id)), onclick: () => toggleVotes(p.id) }, `👍 ${p.up}   👎 ${p.down}`)
+    parts.push(section(own ? t("photo.yours") : t("photo.of", { name: nameOf(p.playerId) }),
+      image(id, p.id, "photo", t("photo.caption", { word: word.word, name: nameOf(p.playerId) })),
+      !p.inReview ? h("p", { class: "muted" }, t("review.queue"))
+        : [h("p", { class: "muted" }, t("review.question")),
+          own ? h("button", { class: "small plain", "aria-label": t("votes.who", { up: p.up, down: p.down }), "aria-expanded": String(openVotes.has(p.id)), onclick: () => toggleVotes(p.id) }, `👍 ${p.up}   👎 ${p.down}`)
             : h("div", { class: "votes" },
               h("button", { class: p.myVote === true ? "on" : "plain", onclick: () => vote(true) }, `👍 ${p.up}`),
               h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`)),
@@ -414,105 +416,105 @@ function render(id, data) {
   }
 
   const topic = word ?? history[0];
-  const verdicts = { approved: "🏆 Gewonnen", rejected: "👎 Afgekeurd", fake: "🚩 Fake" };
-  if (attempts.length) parts.push(section(word ? "Eerdere pogingen" : `Pogingen bij "${topic.word}"`, h("div", { class: "attempts" },
-    attempts.map((a) => h("div", {}, image(id, a.id, "thumb", `"${topic.word}" van ${nameOf(a.playerId)}, ${verdicts[a.status]}`),
+  const verdicts = { approved: t("verdict.approved"), rejected: t("verdict.rejected"), fake: t("verdict.fake") };
+  if (attempts.length) parts.push(section(word ? t("attempts.earlier") : t("attempts.title", { word: topic.word }), h("div", { class: "attempts" },
+    attempts.map((a) => h("div", {}, image(id, a.id, "thumb", `${t("photo.caption", { word: topic.word, name: nameOf(a.playerId) })}, ${verdicts[a.status]}`),
       h("strong", {}, nameOf(a.playerId)), h("span", { class: "muted" }, verdicts[a.status]),
-      a.votes.length + a.reporters.length > 0 && h("button", { class: "small plain", "aria-label": `Wie stemde wat bij ${nameOf(a.playerId)}?`, "aria-expanded": String(openVotes.has(a.id)), onclick: () => toggleVotes(a.id) },
+      a.votes.length + a.reporters.length > 0 && h("button", { class: "small plain", "aria-label": t("votes.whoFor", { name: nameOf(a.playerId) }), "aria-expanded": String(openVotes.has(a.id)), onclick: () => toggleVotes(a.id) },
         a.status === "fake" ? `🚩 ${a.reporters.length}` : thumbs(a.votes).map(([label, list]) => `${label} ${list.length}`).join(" ")),
       ballot(a.id, [...thumbs(a.votes), ["🚩", a.reporters]]))))));
 
-  if (players.length < 2) parts.push(section("", h("p", { class: "center" }, "Je bent nog alleen in deze groep."), invite()));
+  if (players.length < 2) parts.push(section("", h("p", { class: "center" }, t("alone")), invite()));
 
   // Na een ronde praat je door over het laatste woord.
-  chat.push(topic ? h("div", { class: "chat" }, h("h2", {}, word ? `Over "${topic.word}"` : `Over "${topic.word}", het vorige woord`), thread(topic.id, true))
-    : section("", h("p", { class: "muted center" }, "Zodra er een woord is, kun je hier reageren.")));
+  chat.push(topic ? h("div", { class: "chat" }, h("h2", {}, word ? t("chat.about", { word: topic.word }) : t("chat.previous", { word: topic.word })), thread(topic.id, true))
+    : section("", h("p", { class: "muted center" }, t("chat.none"))));
 
   const rank = (p) => {
     const place = players.filter((other) => other.score > p.score).length;
     return (p.score > 0 && ["🥇", "🥈", "🥉"][place]) || `${place + 1}`;
   };
-  ranking.push(section("Stand", players.map((p) => h("div", { class: `row ${p.id === me.id ? "me" : ""}` },
+  ranking.push(section(t("ranking.title"), players.map((p) => h("div", { class: `row ${p.id === me.id ? "me" : ""}` },
     h("span", { class: "rank" }, rank(p)),
-    h("span", { class: "name" }, `${p.name}${p.id === group.hostId ? " ★" : ""}${p.id === me.id ? " (jij)" : ""}`),
+    h("span", { class: "name" }, `${p.name}${p.id === group.hostId ? " ★" : ""}${p.id === me.id ? ` ${t("ranking.you")}` : ""}`),
     h("strong", { class: "score" }, `${p.score}`)))));
 
-  if (history.length) ranking.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row past" },
-    w.photoId ? image(id, w.photoId, "thumb", `"${w.word}" van ${nameOf(w.winnerId)}`) : h("span", { class: "thumb none", "aria-hidden": "true" }, "🤷"),
+  if (history.length) ranking.push(section(t("ranking.words"), history.map((w) => [h("div", { class: "row past" },
+    w.photoId ? image(id, w.photoId, "thumb", t("photo.caption", { word: w.word, name: nameOf(w.winnerId) })) : h("span", { class: "thumb none", "aria-hidden": "true" }, "🤷"),
     h("div", {},
       h("strong", {}, w.word),
-      h("p", { class: "muted" }, outcome(w), w.chooserPoints && [h("br"), `Gekozen door ${nameOf(w.chosenBy)} ${w.chooserPoints > 0 ? "+" : ""}${w.chooserPoints}`]),
+      h("p", { class: "muted" }, outcome(w), w.chooserPoints && [h("br"), `${t("word.chosenBy", { name: nameOf(w.chosenBy) })} ${w.chooserPoints > 0 ? "+" : ""}${w.chooserPoints}`]),
       h("div", { class: "actions" },
         w.photoId && w.status === "won" && (w.winnerId !== me.id || w.reports > 0) && reportButton(w.photoId, nameOf(w.winnerId), w, true),
-        h("button", { class: "small plain", "aria-label": `Reacties op ${w.word}: ${w.comments}`, "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
+        h("button", { class: "small plain", "aria-label": t("chat.count", { word: w.word, n: w.comments }), "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
           if (!openThreads.delete(w.id)) openThreads.add(w.id);
           render(id, data);
         } }, `💬 ${w.comments}`)))),
     openThreads.has(w.id) && thread(w.id)]).flat()));
 
   const myName = players.find((p) => p.id === me.id).name;
-  const nameInput = draft(`name:${id}`, field("Jouw naam", 20, myName));
+  const nameInput = draft(`name:${id}`, field(t("name"), 20, myName));
   settings.push(
-    section("Uitnodigen",
-      h("p", { class: "muted" }, group.isPublic ? "Open groep: wie mee wil doen, heeft akkoord van de spelleider nodig." : "Besloten groep: iedereen met de link kan meedoen."),
-      h("input", { type: "text", readonly: true, value: `${location.origin}/#/g/${id}`, "aria-label": "Link naar de groep", onclick: (e) => e.target.select() }),
+    section(t("invite.title"),
+      h("p", { class: "muted" }, group.isPublic ? t("invite.public") : t("invite.private")),
+      h("input", { type: "text", readonly: true, value: `${location.origin}/#/g/${id}`, "aria-label": t("invite.link"), onclick: (e) => e.target.select() }),
       invite()),
-    section("Jouw naam in deze groep", form("Bewaar naam", async () => {
+    section(t("myName.title"), form(t("myName.save"), async () => {
       await api(`/groups/${id}/name`, { method: "POST", json: { player: nameInput.value } });
       store.set("pc_name", nameInput.value.trim());
       drafts.delete(`name:${id}`);
       shown = "";
       nameInput.value = nameInput.defaultValue; // niet meer aan het typen
       await refresh();
-      toast("Je naam is gewijzigd.");
+      toast(t("myName.saved"));
     }, nameInput)),
-    section("Op dit toestel",
+    section(t("device.title"),
       h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
-        me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
-      installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm")));
+        me.push ? t("device.pushOff") : t("device.pushOn")),
+      installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, t("device.install"))));
   const others = players.filter((p) => p.id !== me.id);
   const leave = h("button", { class: "big plain danger", onclick: () => {
-    if (confirm(others.length ? `${group.name} verlaten? Je doet dan niet meer mee.${me.isHost ? " De speler die het langst meedoet, wordt spelleider. Liever een ander? Wijs die dan eerst aan." : ""}`
-      : `Je bent de laatste speler. Als je ${group.name} verlaat, verdwijnt de groep met alle foto's en punten.`))
+    if (confirm(others.length ? `${t("leave.confirm", { group: group.name })}${me.isHost ? ` ${t("leave.confirmHost")}` : ""}`
+      : t("leave.confirmLast", { group: group.name })))
       run(async () => { await api(`/groups/${id}/leave`, { method: "POST" }); location.hash = "#/"; });
-  } }, "Groep verlaten");
-  if (!me.isHost) settings.push(section("Stoppen", leave));
-  else settings.push(section("Groep beheren",
+  } }, t("leave.button"));
+  if (!me.isHost) settings.push(section(t("leave.title"), leave));
+  else settings.push(section(t("manage.title"),
     others.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
       h("div", { class: "actions" },
-        h("button", { class: "small plain", "aria-label": `Maak ${p.name} spelleider`, onclick: () => {
-          if (confirm(`${p.name} spelleider maken? Jij bent het dan niet meer.`)) act(`/players/${p.id}`, { method: "POST", json: { action: "host" } });
-        } }, "Maak spelleider"),
-        h("button", { class: "small plain", "aria-label": `Verwijder ${p.name}`, onclick: () => {
-          if (confirm(`${p.name} uit de groep verwijderen?`)) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
-        } }, "Verwijder")))),
+        h("button", { class: "small plain", "aria-label": t("manage.hostFor", { name: p.name }), onclick: () => {
+          if (confirm(t("manage.hostConfirm", { name: p.name }))) act(`/players/${p.id}`, { method: "POST", json: { action: "host" } });
+        } }, t("manage.host")),
+        h("button", { class: "small plain", "aria-label": t("manage.removeFor", { name: p.name }), onclick: () => {
+          if (confirm(t("manage.removeConfirm", { name: p.name }))) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
+        } }, t("manage.remove"))))),
     leave,
     h("button", { class: "big plain danger", onclick: () => {
-      if (confirm("Groep met alle foto's en punten verwijderen?"))
+      if (confirm(t("manage.deleteConfirm")))
         run(async () => { await api(`/groups/${id}`, { method: "DELETE" }); location.hash = "#/"; });
-    } }, "Groep verwijderen")));
+    } }, t("manage.deleteGroup"))));
 
   // Een stip wijst op iets nieuws op een tabblad dat je nu niet ziet.
   const seenKey = topic && `pc_seen:${id}`, [seenWord, seenCount] = (seenKey && store.get(seenKey) || "").split(":");
   const unread = topic && topic.comments > (seenWord === topic.id ? Number(seenCount) : 0);
   const todo = requests.length || data.canChoose || photos.some((p) => p.inReview && p.playerId !== me.id && p.myVote === null);
-  const tabs = [["word", "📸", "Woord", parts, todo], ["chat", "💬", "Chat", chat, unread], ["ranking", "🏆", "Ranking", ranking, false], ["settings", "⚙️", "Settings", settings, false]]
+  const tabs = [["word", "📸", t("tab.word"), parts, todo], ["chat", "💬", t("tab.chat"), chat, unread], ["ranking", "🏆", t("tab.ranking"), ranking, false], ["settings", "⚙️", t("tab.settings"), settings, false]]
     .map(([key, icon, label, content, news]) => ({
       key, news, panel: h("div", {}, ...content),
       button: h("button", { onclick: () => { tab = key; select(); if (key === "chat") toBottom(); else scrollTo(0, 0); } }, h("span", { "aria-hidden": "true" }, icon), label),
     }));
   const select = () => {
-    for (const t of tabs) {
-      const current = t.key === tab;
-      if (current) t.news = false;
-      t.panel.hidden = !current;
-      t.button.setAttribute("aria-current", String(current));
-      t.button.classList.toggle("news", !!t.news);
+    for (const item of tabs) {
+      const current = item.key === tab;
+      if (current) item.news = false;
+      item.panel.hidden = !current;
+      item.button.setAttribute("aria-current", String(current));
+      item.button.classList.toggle("news", !!item.news);
     }
     if (tab === "chat" && topic) store.set(seenKey, `${topic.id}:${topic.comments}`);
   };
   select();
-  app.replaceChildren(h("h1", {}, group.name), ...tabs.map((t) => t.panel), h("nav", { "aria-label": "Menu" }, tabs.map((t) => t.button)));
+  app.replaceChildren(h("h1", {}, group.name), ...tabs.map((item) => item.panel), h("nav", { "aria-label": t("tab.menu") }, tabs.map((item) => item.button)));
 }
 
 async function togglePush(id, on) {
@@ -520,16 +522,35 @@ async function togglePush(id, on) {
   const ios = /iphone|ipad/i.test(navigator.userAgent);
   if (!("PushManager" in window) || !("serviceWorker" in navigator)) {
     throw new Error(ios
-      ? "Bewaar eerst je herstellink, zet PictureCheck via Delen op je beginscherm en plak de link daar."
-      : "Deze browser ondersteunt geen meldingen.");
+      ? t("push.ios")
+      : t("push.unsupported"));
   }
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("Meldingen zijn niet toegestaan.");
+  if ((await Notification.requestPermission()) !== "granted") throw new Error(t("push.denied"));
   const reg = await navigator.serviceWorker.ready;
   const key = Uint8Array.from(atob(config.vapid.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
   await api(`/groups/${id}/push`, { method: "POST", json: { subscription: sub.toJSON() } });
-  toast("Meldingen staan aan.");
+  toast(t("push.on"));
 }
+
+// ---------- taal ----------
+// Vlag en code in de kopbalk, net als in IJsclubklassement.
+function languageMenu() {
+  const flag = (code) => h("img", { class: "flag", src: `/flag-${code}.svg`, alt: "" });
+  const menu = h("details", { class: "lang" },
+    h("summary", { "aria-label": `${t("language")}: ${LANGUAGES.find(([code]) => code === lang())[1]}` }, flag(lang()), lang().toUpperCase()),
+    h("div", {}, LANGUAGES.map(([code, name]) => h("button", { lang: code, "aria-current": code === lang() ? "true" : null, onclick: () => run(async () => {
+      await chooseLang(code);
+      menu.replaceWith(languageMenu());
+      api("/language", { method: "POST" }).catch(() => {}); // meldingen in dezelfde taal
+      shown = "";
+      if (location.hash.startsWith("#/g/")) await refresh(); // zelfde tabblad
+      else await navigate();
+    }) }, flag(code), name))));
+  return menu;
+}
+document.querySelector("header").append(languageMenu());
+addEventListener("click", (e) => { for (const open of document.querySelectorAll("details.lang[open]")) if (!open.contains(e.target)) open.open = false; });
 
 // ---------- routering ----------
 async function refresh() {
@@ -542,10 +563,10 @@ async function navigate() {
   clearInterval(ticker);
   tab = "word";
   shown = "";
-  app.replaceChildren(h("p", { class: "muted center" }, "Laden…"));
+  app.replaceChildren(h("p", { class: "muted center" }, t("loading")));
   const restore = location.hash.match(/^#\/herstel\/([0-9a-f-]{36})$/);
   if (restore) {
-    if (restore[1] !== token && confirm("Dit toestel overzetten naar de speler van deze herstellink? Gebruik alleen je eigen link.")) {
+    if (restore[1] !== token && confirm(t("restore.confirm"))) {
       store.set("pc_token", (token = restore[1]));
       images.clear();
     }
@@ -558,7 +579,7 @@ async function navigate() {
       timer = setInterval(() => document.visibilityState === "visible" && refresh().catch(() => {}), 8000);
     } else await home();
   } catch (e) {
-    app.replaceChildren(section("", h("p", {}, e.message || "Er ging iets mis."), h("a", { href: "#/" }, "Naar start")));
+    app.replaceChildren(section("", h("p", {}, e.message || t("error")), h("a", { href: "#/" }, t("toStart"))));
   }
 }
 addEventListener("hashchange", navigate);

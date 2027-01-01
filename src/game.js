@@ -44,10 +44,10 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
                     AND EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'expired')`).bind(word.id),
       ]);
       if (res[3].meta.changes) {
-        const penalty = res[1].meta.changes ? `Niemand haalde je woord "${word.word}": ${TOO_HARD_PENALTY} strafpunten.` : "";
+        const punished = res[1].meta.changes > 0, params = { word: word.word, penalty: TOO_HARD_PENALTY };
         const own = word.chosen_by === group.host_id;
-        ctx.waitUntil(notify(env, group, { only: [group.host_id] }, `${own && penalty || `"${word.word}" is vervallen.`} Kies een nieuw woord.`));
-        if (penalty && !own) ctx.waitUntil(notify(env, group, { only: [word.chosen_by] }, penalty));
+        ctx.waitUntil(notify(env, group, { only: [group.host_id] }, own && punished ? "tooHardHost" : "expired", params));
+        if (punished && !own) ctx.waitUntil(notify(env, group, { only: [word.chosen_by] }, "tooHard", params));
       }
       return;
     }
@@ -56,7 +56,7 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
       const res = await db.prepare("UPDATE photos SET review_at = ? WHERE id = ? AND review_at IS NULL")
         .bind(now, photo.id).run();
       if (res.meta.changes)
-        ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, `Nieuwe foto van "${word.word}". Duim omhoog?`));
+        ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, "newPhoto", { word: word.word }));
       continue;
     }
 
@@ -73,7 +73,7 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
       const res = await db.prepare("UPDATE photos SET status = 'rejected' WHERE id = ? AND status = 'pending'")
         .bind(photo.id).run();
       if (res.meta.changes)
-        ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Je foto van "${word.word}" is afgekeurd.`));
+        ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, "rejected", { word: word.word }));
       continue;
     }
 
@@ -96,9 +96,9 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
     ]);
     if (res[5].meta.changes) {
       const winner = await db.prepare("SELECT name FROM players WHERE id = ?").bind(photo.player_id).first();
-      ctx.waitUntil(notify(env, group, { except: [photo.player_id, word.chosen_by] }, `${winner.name} wint "${word.word}" (+${points}).`));
-      ctx.waitUntil(notify(env, group, { only: [word.chosen_by] }, `${winner.name} wint jouw woord "${word.word}". Jij krijgt +${bonus}.`));
-      ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Gewonnen! +${points} punten. Kies het volgende woord.`));
+      ctx.waitUntil(notify(env, group, { except: [photo.player_id, word.chosen_by] }, "won", { name: winner.name, word: word.word, points }));
+      ctx.waitUntil(notify(env, group, { only: [word.chosen_by] }, "wonYours", { name: winner.name, word: word.word, bonus }));
+      ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, "youWon", { points }));
     }
     return;
   }
@@ -120,7 +120,7 @@ async function judgeRefusals(env, ctx, group, word) {
                 AND EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'refused')`).bind(word.id),
   ]);
   if (res[0].meta.changes)
-    ctx.waitUntil(notify(env, group, {}, `"${word.word}" is afgekeurd. Iedereen mag een nieuw woord kiezen: de eerste wint.`));
+    ctx.waitUntil(notify(env, group, {}, "refused", { word: word.word }));
 }
 
 // Telt de meldingen en geeft minpunten zodra het er genoeg zijn (dan is het antwoord true). Punten die de foto al opleverde vervallen ook.
@@ -154,7 +154,7 @@ export async function judgeReports(env, ctx, group, photo) {
   ]);
   if (!res.at(-1).meta.changes) return;
   const faker = await db.prepare("SELECT name FROM players WHERE id = ?").bind(photo.player_id).first();
-  ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, `De foto van ${faker.name} bij "${word.word}" is fake: ${penalty} strafpunten.`));
-  ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Je foto van "${word.word}" is als fake gemeld: ${penalty} strafpunten${won ? ", en de punten van de foto vervallen" : ""}.`));
+  ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, "faked", { name: faker.name, word: word.word, penalty }));
+  ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, won ? "youFakedWon" : "youFaked", { word: word.word, penalty }));
   return true;
 }
