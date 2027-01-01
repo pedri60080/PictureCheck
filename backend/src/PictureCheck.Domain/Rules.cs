@@ -32,6 +32,7 @@ public static class Rules
     public const int MaxPlayers = 30;
     public const int MaxRequests = 20;
     public const int MaxPhotoBytes = 800_000;
+    public const int MaxName = 20; // tekens
     public const int MaxComment = 300; // tekens
 
     // Per dag.

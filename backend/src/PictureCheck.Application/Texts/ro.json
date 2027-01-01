@@ -17,7 +17,6 @@
   "error.joinLimit": "Prea multe încercări de a intra astăzi.",
   "error.groupGone": "Acest grup nu există (sau nu mai există).",
   "error.removed": "Ai fost scos din acest grup.",
-  "error.nameTaken": "Acest nume este deja folosit în grup.",
   "error.groupFull": "Acest grup este plin.",
   "error.tooManyWaiting": "Așteaptă deja prea multe persoane.",
   "error.wordRunning": "Există deja o temă: „{{word}}”.",

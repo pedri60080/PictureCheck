@@ -22,6 +22,9 @@ export class Session {
   /** Telt op als een andere speler verdergaat: dan moet elke pagina opnieuw laden. */
   readonly changes = signal(0);
 
+  /** Of het venster om je naam te wijzigen open is. */
+  readonly renaming = signal(false);
+
   private loading?: Promise<Config>;
 
   config(): Promise<Config> {
@@ -34,7 +37,7 @@ export class Session {
 
   async loadAccount(): Promise<Account> {
     const asked = this.token.value();
-    const found = (await this.config()).mail ? await this.api.get<Account>('/me') : NOBODY;
+    const found = await this.api.get<Account>('/me');
     if (asked === this.token.value()) this.account.set(found);
     return found;
   }
@@ -42,6 +45,13 @@ export class Session {
   /** Na het inloggen hoort dit toestel bij het account. */
   async loggedIn(): Promise<void> {
     this.photos.forget();
+    await this.loadAccount();
+    this.changes.update((n) => n + 1);
+  }
+
+  /** Eén naam, in al je groepen. */
+  async rename(name: string): Promise<void> {
+    await this.api.post('/name', { name });
     await this.loadAccount();
     this.changes.update((n) => n + 1);
   }

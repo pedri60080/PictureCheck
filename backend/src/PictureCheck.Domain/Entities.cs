@@ -137,6 +137,13 @@ public sealed class Comment
     public long RowId { get; init; }
 }
 
+/// <summary>De weergavenaam van een speler. Owner is dezelfde als Player.TokenHash.</summary>
+public sealed class DisplayName
+{
+    public required string Owner { get; init; }
+    public required string Name { get; init; }
+}
+
 public sealed class Account
 {
     public required string Id { get; init; }

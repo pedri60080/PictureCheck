@@ -3,8 +3,9 @@ import { Router } from '@angular/router';
 
 import { Api } from '../../core/api';
 import { Language } from '../../core/language';
-import { read, save } from '../../core/storage';
+import { Session } from '../../core/session';
 import { singleAction, Toast } from '../../core/toast';
+import { MyName } from '../../shared/my-name';
 
 interface Turnstile {
   render(
@@ -33,17 +34,21 @@ function loadTurnstile(): Promise<Turnstile> {
 
 @Component({
   selector: 'app-new-group',
+  imports: [MyName],
   template: `
     <h2>{{ language.t('newGroup.title') }}</h2>
-    <form (submit)="$event.preventDefault(); create(player.value, name.value, open.checked)">
-      <input
-        #player
-        type="text"
-        maxlength="20"
-        autocomplete="off"
-        [placeholder]="language.t('name')"
-        [value]="playerName"
-      />
+    <form (submit)="$event.preventDefault(); create(name.value, open.checked)">
+      @if (session.account().name) {
+        <app-my-name />
+      } @else {
+        <input
+          #playerInput
+          type="text"
+          maxlength="20"
+          autocomplete="off"
+          [placeholder]="language.t('name')"
+        />
+      }
       <input
         #name
         type="text"
@@ -64,11 +69,13 @@ export class NewGroup {
   readonly siteKey = input.required<string | null>();
   protected readonly language = inject(Language);
   protected readonly action = singleAction();
-  protected readonly playerName = read('pc_name') ?? '';
+  protected readonly session = inject(Session);
   private readonly api = inject(Api);
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
   private readonly check = viewChild.required<ElementRef<HTMLElement>>('check');
+
+  private readonly player = viewChild<ElementRef<HTMLInputElement>>('playerInput');
 
   private token = '';
   private resetCheck?: () => void;
@@ -77,8 +84,8 @@ export class NewGroup {
     afterNextRender(() => void this.showCheck());
   }
 
-  protected create(player: string, name: string, isPublic: boolean): void {
-    save('pc_name', player.trim());
+  protected create(name: string, isPublic: boolean): void {
+    const player = this.player()?.nativeElement.value;
     void this.action.run(async () => {
       try {
         const body = { name, player, isPublic, turnstile: this.token };

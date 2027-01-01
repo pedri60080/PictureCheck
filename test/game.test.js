@@ -40,7 +40,6 @@ try {
   assert.equal((await call(bob, "GET", "/public")).body[0].id, g.id);
   assert.equal((await call(bob, "POST", `${url}/join`, { player: "Bob" })).body.status, "pending");
   assert.equal((await call(bob, "GET", url)).status, 403, "niet zonder akkoord");
-  assert.equal((await call(cas, "POST", `${url}/join`, { player: "anna" })).status, 409, "dubbele naam");
   await call(cas, "POST", `${url}/join`, { player: "Cas" });
   for (const r of (await call(anna, "GET", url)).body.requests)
     assert.equal((await call(anna, "POST", `${url}/players/${r.id}`, { action: "accept" })).status, 200);
@@ -233,7 +232,6 @@ try {
     assert.equal((await call(host, "GET", `${u}/invite`)).body.status, "left");
     const seen = (await call(old, "GET", u)).body;
     assert.deepEqual([seen.me.isHost, seen.canChoose, seen.players.map((p) => p.name)], [true, true, ["Oud", "Jong"]]);
-    assert.equal((await call(host, "POST", `${u}/join`, { player: "jong" }, "8.8.8.8")).status, 409, "naam bezet");
     assert.equal((await call(host, "POST", `${u}/join`, { player: "Host" }, "8.8.8.8")).body.status, "active", "terugkomen mag");
     assert.equal((await call(host, "GET", u)).body.me.isHost, false);
     const appoint = async (who, target) => (await call(who, "POST", `${u}/players/${(await call(target, "GET", u)).body.me.id}`, { action: "host" })).status;
@@ -284,11 +282,11 @@ try {
   assert.equal((await call(bob, "DELETE", `${url}/comments/${list[0].id}`)).status, 200);
   assert.deepEqual((await call(anna, "GET", talk)).body, []);
 
-  // Naam wijzigen: niet naar een naam die al bezet is, wel andere hoofdletters in je eigen naam.
-  const rename = (who, player) => call(who, "POST", `${url}/name`, { player });
-  assert.equal((await rename(bob, "ANNA")).status, 409);
+  // Naam wijzigen geldt in al je groepen. Is de naam in een groep bezet, dan komt er daar een cijfer achter.
+  const rename = (who, name) => call(who, "POST", "/name", { name });
+  assert.equal((await rename(bob, "ANNA")).status, 200);
+  assert.ok((await state2()).players.some((p) => p.name === "ANNA 2"));
   assert.equal((await rename(bob, " ")).status, 400);
-  assert.equal((await rename(randomUUID(), "Dirk")).status, 403);
   assert.equal((await rename(bob, "BOB")).status, 200);
   assert.equal((await rename(bob, "Bobbie")).status, 200);
   assert.ok((await state2()).players.some((p) => p.name === "Bobbie"));

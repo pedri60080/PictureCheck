@@ -5,7 +5,7 @@ using PictureCheck.Domain;
 namespace PictureCheck.Application;
 
 /// <summary>Wat een speler te zien krijgt. De namen van de velden zijn die van de API (zie frontend: core/models.ts).</summary>
-public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Groups groups, TimeProvider time)
+public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Names names, Groups groups, TimeProvider time)
 {
     private const int ChatComments = 100; // per onderwerp
 
@@ -18,14 +18,11 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Grou
         .OrderByDescending(g => g.Active).Take(50)
         .Select(g => new { g.Id, g.Name, Players = db.Players.Count(p => p.GroupId == g.Id && p.Status == PlayerStatus.Active) }).ToListAsync();
 
-    /// <summary>Het account van dit toestel, met de naam waarmee je het laatst bij een groep kwam.</summary>
+    /// <summary>Het account van dit toestel, en de naam van wie erop speelt.</summary>
     public async Task<object> MeAsync()
     {
         Account? account = await accounts.CurrentAsync();
-        string owner = $"account:{account?.Id}";
-        string? name = account is null ? null
-            : await db.Players.Where(p => p.TokenHash == owner).OrderByDescending(p => p.Joined).Select(p => p.Name).FirstOrDefaultAsync();
-        return new { account?.Email, Name = name };
+        return new { account?.Email, Name = await names.OfAsync(await accounts.IdentityAsync()) };
     }
 
     public async Task<object> MineAsync()
@@ -60,7 +57,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Grou
         long now = time.Now();
         bool isHost = group.HostId == me.Id;
         List<Player> players = await db.Players.Where(p => p.GroupId == id && p.Status != PlayerStatus.Removed && p.Status != PlayerStatus.Left)
-            .OrderByDescending(p => p.Score).ThenBy(p => p.Joined).ToListAsync();
+            .OrderByDescending(p => p.Score).ThenBy(p => p.Joined).ThenBy(p => p.RowId).ToListAsync();
         List<Player> active = [.. players.Where(p => p.Status == PlayerStatus.Active)];
         Word? word = await db.CurrentWordAsync(id);
         bool open = word?.Status == WordStatus.Open;

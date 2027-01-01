@@ -1,12 +1,14 @@
-import { Component, inject, input } from '@angular/core';
+import { Component, ElementRef, inject, input, resource, viewChild } from '@angular/core';
 
 import { Language } from '../../core/language';
 import { Invite } from '../../core/models';
-import { read, save } from '../../core/storage';
+import { Session } from '../../core/session';
+import { MyName } from '../../shared/my-name';
 import { GroupStore } from './group-store';
 
 @Component({
   selector: 'app-join',
+  imports: [MyName],
   template: `
     <h1>{{ invite().name }}</h1>
     <section>
@@ -20,16 +22,19 @@ import { GroupStore } from './group-store';
         }
         @default {
           <h2>{{ language.t('join.title') }}</h2>
-          <form (submit)="$event.preventDefault(); join(player.value)">
-            <input
-              #player
-              type="text"
-              maxlength="20"
-              autocomplete="off"
-              [placeholder]="language.t('name')"
-              [value]="playerName"
-            />
-            <button class="big">
+          <form (submit)="$event.preventDefault(); join()">
+            @if (session.account().name) {
+              <app-my-name />
+            } @else if (!account.isLoading()) {
+              <input
+                #playerInput
+                type="text"
+                maxlength="20"
+                autocomplete="off"
+                [placeholder]="language.t('name')"
+              />
+            }
+            <button class="big" [disabled]="account.isLoading()">
               {{ language.t(invite().isPublic ? 'join.ask' : 'join.title') }}
             </button>
           </form>
@@ -41,11 +46,13 @@ import { GroupStore } from './group-store';
 export class Join {
   readonly invite = input.required<Invite>();
   protected readonly language = inject(Language);
-  protected readonly playerName = read('pc_name') ?? '';
+  protected readonly session = inject(Session);
+  /** Wie al een naam heeft, hoeft hem niet in te vullen. */
+  protected readonly account = resource({ loader: () => this.session.loadAccount() });
   private readonly store = inject(GroupStore);
+  private readonly player = viewChild<ElementRef<HTMLInputElement>>('playerInput');
 
-  protected join(player: string): void {
-    save('pc_name', player.trim());
-    void this.store.post('/join', { player });
+  protected join(): void {
+    void this.store.post('/join', { player: this.player()?.nativeElement.value });
   }
 }

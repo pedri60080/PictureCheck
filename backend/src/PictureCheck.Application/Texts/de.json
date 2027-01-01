@@ -17,7 +17,6 @@
   "error.joinLimit": "Heute zu oft angemeldet.",
   "error.groupGone": "Diese Gruppe gibt es nicht (mehr).",
   "error.removed": "Du wurdest aus dieser Gruppe entfernt.",
-  "error.nameTaken": "Dieser Name ist in der Gruppe schon vergeben.",
   "error.groupFull": "Diese Gruppe ist voll.",
   "error.tooManyWaiting": "Es warten schon zu viele Leute.",
   "error.wordRunning": "Es läuft schon ein Thema: „{{word}}“.",

@@ -134,7 +134,7 @@ try {
   const rest = (await call(friend, "GET", g)).body;
   assert.deepEqual([rest.me.isHost, rest.players.map((p) => p.name)], [true, ["Bob"]]);
   assert.equal((await call(phone, "GET", `${other}/invite`)).status, 404);
-  const dump = ["accounts", "sessions", "codes", "players"].map((table) => JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all())).join();
+  const dump = ["accounts", "sessions", "codes", "players", "names"].map((table) => JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all())).join();
   assert.ok(!dump.includes("anna@example.com") && !dump.includes('"Anna"'), "niets meer te vinden");
   db.close();
   console.log("account: ok");

@@ -10,7 +10,7 @@ using PictureCheck.Domain;
 namespace PictureCheck.Application;
 
 /// <summary>Optionele accounts: inloggen met een code per e-mail, zonder wachtwoord.</summary>
-public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Members members, IMailSender mail, TimeProvider time, ILogger<Accounts> log)
+public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Members members, Names names, IMailSender mail, TimeProvider time, ILogger<Accounts> log)
 {
     /// <summary>Elk toestel heeft een eigen geheim token.</summary>
     public string Device => caller.DeviceHash ?? throw new GameException(401, "unknownPlayer");
@@ -23,6 +23,12 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
 
     /// <summary>Waar de spelers van dit toestel onder staan: het account als je bent ingelogd, anders het toestel zelf.</summary>
     public async Task<string> IdentityAsync() => await CurrentAsync() is { } account ? Owner(account.Id) : Device;
+
+    public async Task RenameAsync(string? input)
+    {
+        string name = Names.Valid(input);
+        await names.SetAsync(await IdentityAsync(), name);
+    }
 
     public async Task SendCodeAsync(string? input)
     {
@@ -99,7 +105,16 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
 
         await db.Database.ExecuteSqlAsync($"INSERT INTO accounts (id, email, created) VALUES ({Input.NewId()}, {email}, {now}) ON CONFLICT (email) DO NOTHING");
         string account = await db.Accounts.Where(a => a.Email == email).Select(a => a.Id).FirstAsync();
-        return await LinkAsync(account, device, now);
+        string owner = Owner(account);
+        string? name = await names.OfAsync(owner) ?? await names.OfAsync(device);
+        List<string> dropped = await LinkAsync(account, device, now);
+        await db.Names.Where(n => n.Owner == device).ExecuteDeleteAsync();
+        if (name is not null)
+        {
+            await names.SetAsync(owner, name);
+        }
+
+        return dropped;
     }
 
     public async Task LogoutAsync(string? endpoint)
@@ -135,6 +150,7 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
         {
             await db.Codes.Where(c => c.Email == account.Email).ExecuteDeleteAsync();
             await db.Sessions.Where(s => s.AccountId == account.Id).ExecuteDeleteAsync();
+            await db.Names.Where(n => n.Owner == owner).ExecuteDeleteAsync();
             return await db.Accounts.Where(a => a.Id == account.Id).ExecuteDeleteAsync();
         });
     }

@@ -19,6 +19,7 @@ public sealed partial class GameDb(DbContextOptions<GameDb> options) : DbContext
     public DbSet<ChooserPoints> ChooserPoints => Set<ChooserPoints>();
     public DbSet<Verdict> Verdicts => Set<Verdict>();
     public DbSet<Comment> Comments => Set<Comment>();
+    public DbSet<DisplayName> Names => Set<DisplayName>();
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<LoginCode> Codes => Set<LoginCode>();
@@ -95,6 +96,7 @@ public sealed partial class GameDb(DbContextOptions<GameDb> options) : DbContext
         model.Entity<ChooserPoints>().ToTable("chooser_points").HasKey(c => c.WordId);
         model.Entity<Verdict>().ToTable("verdicts").HasKey(v => v.PhotoId);
         model.Entity<Comment>().ToTable("comments");
+        model.Entity<DisplayName>().ToTable("names").HasKey(n => n.Owner);
         model.Entity<Account>().ToTable("accounts");
         model.Entity<Session>().ToTable("sessions").HasKey(s => s.TokenHash);
         model.Entity<LoginCode>().ToTable("codes").HasKey(c => new { c.Email, c.TokenHash });
