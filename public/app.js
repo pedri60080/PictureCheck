@@ -6,8 +6,11 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
+// crypto.randomUUID bestaat alleen via https; op een lokaal http-adres is er wel getRandomValues.
+const newToken = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new Uint8Array(16))]
+  .map((b, i) => ([4, 6, 8, 10].includes(i) ? "-" : "") + b.toString(16).padStart(2, "0")).join("");
 let token = store.get("pc_token");
-if (!token) store.set("pc_token", (token = crypto.randomUUID()));
+if (!token) store.set("pc_token", (token = newToken()));
 
 let config, timer, shown = "", generation = 0, installPrompt;
 const images = new Map();

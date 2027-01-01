@@ -23,11 +23,21 @@ De getallen staan in `src/rules.js`.
 
 Zonder de Turnstile-waarden werkt de app, maar staat de botcontrole **uit**.
 
+## Draaien met Docker
+
+    docker build -f docker/Dockerfile -t picturecheck .
+    docker run -p 8080:8080 -v ./data:/data picturecheck
+
+`server/` vervangt de Cloudflare-diensten: SQLite in plaats van D1, bestanden in plaats van R2 en een timer in plaats van de cron. Alles staat in `/data`. De spelcode in `src/` is voor beide gelijk. De instellingen hierboven zijn hier omgevingsvariabelen.
+
+Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Zet er dus een proxy met een certificaat voor.
+
 ## Lokaal
 
     npm install
     npm run dev    # http://localhost:8787
     npm test
+    ./start.sh     # Docker-versie zonder Docker, http://localhost:4308
 
 ## Misbruikbeperking
 
