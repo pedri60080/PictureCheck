@@ -197,32 +197,15 @@ function forgetPlayer() {
   threads.clear();
   drafts.clear();
 }
-function accountSection(email, done, cancel) {
-  const again = () => panel.replaceWith(panel = accountSection(email, done, cancel));
+function loginSection(done, cancel) {
+  const again = () => panel.replaceWith(panel = loginSection(done, cancel));
   const input = (key, label, max, options) => {
     const el = draft(key, field(label, max));
     for (const [name, value] of Object.entries({ "aria-label": label, autocapitalize: "off", spellcheck: "false", ...options })) el.setAttribute(name, value);
     return el;
   };
   let panel;
-  if (email) {
-    panel = section(t("account.title"), h("p", {}, t("account.as", { email })),
-      h("button", { class: "big plain", onclick: () => run(async () => {
-        const reg = await navigator.serviceWorker?.getRegistration();
-        const sub = await reg?.pushManager?.getSubscription();
-        await api("/logout", { method: "POST", json: { endpoint: sub?.endpoint } });
-        store.set("pc_token", (token = newToken()));
-        forgetPlayer();
-        toHome();
-      }) }, t("account.logout")),
-      h("button", { class: "big plain danger", onclick: () => confirm(t("account.deleteConfirm")) && run(async () => {
-        await api("/account", { method: "DELETE" });
-        store.set("pc_token", (token = newToken()));
-        forgetPlayer();
-        toHome();
-        toast(t("account.deleted"));
-      }) }, t("account.delete")));
-  } else if (codeFor) {
+  if (codeFor) {
     const code = input("login:code", t("account.code"), 7, { inputmode: "numeric", autocomplete: "one-time-code" });
     panel = section(t("account.title"), h("p", {}, t("account.sent", { email: codeFor })),
       form(t("account.login"), async () => {
@@ -260,7 +243,7 @@ const rule = (title, ...text) => h("details", { name: "rule" }, h("summary", {},
 async function home() {
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const gen = generation;
-  const [mine, open, { email }] = await Promise.all([api("/mine"), api("/public").catch(() => []), config.mail ? api("/me") : {}]); // zoekmachines mogen /public niet lezen
+  const [mine, open, { email }] = await Promise.all([api("/mine"), api("/public").catch(() => []), loadAccount()]); // zoekmachines mogen /public niet lezen
   if (gen !== generation) return;
   const others = open.filter((g) => !mine.some((m) => m.id === g.id));
   app.replaceChildren(h("div", { class: "home" },
@@ -291,8 +274,8 @@ async function home() {
       h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, tn("home.players", g.players))))),
     (ANDROID || APPLE) && !installed && reveal(t("install.button"), "plain", installHelp(mine.length > 0, email), t("close")),
     config.mail ? [
-      email || codeFor ? accountSection(email, navigate)
-        : reveal(mine.length ? t("account.save") : t("account.login"), "plain", (cancel) => accountSection(email, navigate, cancel)),
+      !email && (codeFor ? loginSection(navigate)
+        : reveal(mine.length ? t("account.save") : t("account.login"), "plain", (cancel) => loginSection(navigate, cancel))),
       !email && !mine.length && reveal(t("restore.old"), "plain", restorePlayer),
     ] : reveal(t("restore.title"), "plain", restorePlayer),
   ));
@@ -610,13 +593,14 @@ function render(id, data) {
       shown = "";
       nameInput.value = nameInput.defaultValue; // niet meer aan het typen
       await refresh();
+      loadAccount().catch(() => {}); // de naam staat ook in het menu
       toast(t("myName.saved"));
     }, nameInput)),
     section(t("device.title"),
       h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
         me.push ? t("device.pushOff") : t("device.pushOn")),
       ANDROID && installPrompt && installButton()));
-  if (config.mail) settings.push(accountSection(me.email, async () => { shown = ""; await refresh(); }));
+  if (config.mail && !me.email) settings.push(loginSection(async () => { shown = ""; await Promise.all([loadAccount(), refresh()]); }));
   const others = players.filter((p) => p.id !== me.id);
   const leave = h("button", { class: "big plain danger", onclick: () => {
     if (confirm(others.length ? `${t("leave.confirm", { group: group.name })}${me.isHost ? ` ${t("leave.confirmHost")}` : ""}`
@@ -680,24 +664,76 @@ async function togglePush(id, on) {
   toast(t("push.on"));
 }
 
-// ---------- taal ----------
-// Vlag en code in de kopbalk, net als in IJsclubklassement.
-function languageMenu() {
-  const flag = (code) => h("img", { class: "flag", src: `/flag-${code}.svg`, alt: "" });
-  const menu = h("details", { class: "lang" },
-    h("summary", { "aria-label": `${t("language")}: ${LANGUAGES.find(([code]) => code === lang())[1]}` }, flag(lang()), lang().toUpperCase()),
-    h("div", {}, LANGUAGES.map(([code, name]) => h("button", { lang: code, "aria-current": code === lang() ? "true" : null, onclick: () => run(async () => {
-      await chooseLang(code);
-      menu.replaceWith(languageMenu());
-      api("/language", { method: "POST" }).catch(() => {}); // meldingen in dezelfde taal
-      shown = "";
-      if (location.hash.startsWith("#/g/")) await refresh(); // zelfde tabblad
-      else await navigate();
-    }) }, flag(code), name))));
+// ---------- kopbalk ----------
+// Vlag en code in de kopbalk, net als in IJsclubklassement. Ben je ingelogd, dan staat de taalkeuze in het gebruikersmenu.
+const flag = (code) => h("img", { class: "flag", src: `/flag-${code}.svg`, alt: "" });
+const languageName = () => LANGUAGES.find(([code]) => code === lang())[1];
+const languages = () => LANGUAGES.map(([code, name]) => h("button", { lang: code, "aria-current": code === lang() ? "true" : null, onclick: () => run(async () => {
+  await chooseLang(code);
+  showMenu();
+  api("/language", { method: "POST" }).catch(() => {}); // meldingen in dezelfde taal
+  shown = "";
+  if (location.hash.startsWith("#/g/")) await refresh(); // zelfde tabblad
+  else await navigate();
+}) }, flag(code), name));
+const languageMenu = () => h("details", { class: "menu" },
+  h("summary", { "aria-label": `${t("language")}: ${languageName()}` }, flag(lang()), lang().toUpperCase()),
+  h("div", {}, languages()));
+
+// Het gebruikersmenu uit Concepts (libs/shared-ui/ui/user-menu), zonder Angular: zelfde opbouw, maten en initialen.
+function initials(name) {
+  const parts = name.trim().split(/\s+/).map((part) => [...part]);
+  return (parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2).join("")).toUpperCase();
+}
+function userMenu({ email, name }) {
+  const label = name || email.split("@")[0];
+  const avatar = () => h("span", { class: "avatar", "aria-hidden": "true" }, initials(label));
+  const item = (icon, text, onclick, cls) => h("button", { class: cls, onclick: () => { menu.open = false; onclick(); } }, h("span", { class: "item-icon", "aria-hidden": "true" }, icon), text);
+  // Na uitloggen of verwijderen begint dit toestel als nieuwe speler.
+  const leaveAccount = async (path, options) => {
+    await api(path, options);
+    store.set("pc_token", (token = newToken()));
+    forgetPlayer();
+    toHome();
+  };
+  const menu = h("details", { class: "menu user" },
+    h("summary", { "aria-label": `${t("account.title")}: ${label}` }, avatar(), h("span", { class: "user-label" }, label), h("span", { class: "chevron", "aria-hidden": "true" })),
+    h("div", {},
+      h("div", { class: "user-head" }, avatar(), h("div", {}, h("strong", {}, label), h("span", { class: "muted" }, email))),
+      item("👥", t("home.mine"), toHome),
+      h("details", {}, h("summary", {}, h("span", { class: "item-icon" }, flag(lang())), languageName(), h("span", { class: "chevron", "aria-hidden": "true" })), languages()),
+      item("🗑️", t("account.delete"), () => confirm(t("account.deleteConfirm")) && run(async () => {
+        await leaveAccount("/account", { method: "DELETE" });
+        toast(t("account.deleted"));
+      }), "danger"),
+      h("hr"),
+      item("🚪", t("account.logout"), () => run(async () => {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        await leaveAccount("/logout", { method: "POST", json: { endpoint: sub?.endpoint } });
+      }))));
   return menu;
 }
-document.querySelector("header").append(languageMenu());
-addEventListener("click", (e) => { for (const open of document.querySelectorAll("details.lang[open]")) if (!open.contains(e.target)) open.open = false; });
+let account = {}, menuFor;
+function showMenu() {
+  const key = JSON.stringify([account.email, account.name, lang()]);
+  if (key === menuFor) return; // een open menu niet dichtklappen
+  menuFor = key;
+  document.querySelector("header .menu")?.remove();
+  document.querySelector("header").append(account.email ? userMenu(account) : languageMenu());
+}
+async function loadAccount() {
+  const asked = token;
+  const found = config.mail ? await api("/me") : {};
+  if (asked === token) { account = found; showMenu(); }
+  return found;
+}
+showMenu();
+addEventListener("click", (e) => { for (const open of document.querySelectorAll("header details[open]")) if (!open.contains(e.target)) open.open = false; });
+addEventListener("keydown", (e) => {
+  const open = e.key === "Escape" && document.querySelector("header .menu[open]");
+  if (open) { open.open = false; open.querySelector("summary").focus(); }
+});
 
 // ---------- routering ----------
 async function refresh() {
@@ -722,6 +758,7 @@ async function navigate() {
   try {
     config ??= await api("/config");
     if (location.hash.startsWith("#/g/")) {
+      loadAccount().catch(() => {});
       await refresh();
       timer = setInterval(() => document.visibilityState === "visible" && refresh().catch(() => {}), 8000);
     } else await home();

@@ -245,7 +245,6 @@ export default {
   "account.other": "Neuer Code oder andere Adresse",
   "account.welcome": "Geschafft! Du bist angemeldet.",
   "account.dropped": "Du bist angemeldet. In {{groups}} hast du doppelt mitgespielt. Dort spielst du mit dem Spieler deines Kontos weiter.",
-  "account.as": "Angemeldet als {{email}}",
   "account.logout": "Abmelden",
   "account.delete": "Konto löschen",
   "account.deleteConfirm": "Dein Konto löschen? Du verlässt alle Gruppen, und deine E-Mail-Adresse und dein Name werden gelöscht. Das lässt sich nicht rückgängig machen.",

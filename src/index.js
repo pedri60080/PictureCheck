@@ -45,7 +45,11 @@ route("GET", "/config", async (c) =>
   }));
 
 // Een account is optioneel: het bewaart je spelers onder een e-mailadres.
-route("GET", "/me", async (c) => json({ email: (await accountOf(c))?.email ?? null }));
+route("GET", "/me", async (c) => { // de naam waarmee je het laatst bij een groep kwam
+  const account = await accountOf(c);
+  const player = account && await c.env.DB.prepare("SELECT name FROM players WHERE token_hash = ? ORDER BY joined DESC LIMIT 1").bind(`account:${account.id}`).first();
+  return json({ email: account?.email ?? null, name: player?.name ?? null });
+});
 route("POST", "/login", async (c) => { await login(c, (await body(c.request)).email); return json({ ok: true }); });
 route("POST", "/login/verify", async (c) => {
   const b = await body(c.request);

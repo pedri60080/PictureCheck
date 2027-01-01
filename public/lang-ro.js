@@ -245,7 +245,6 @@ export default {
   "account.other": "Cod nou sau altă adresă",
   "account.welcome": "Gata! Te-ai conectat.",
   "account.dropped": "Te-ai conectat. Erai de două ori în {{groups}}. Acolo joci mai departe ca jucătorul din contul tău.",
-  "account.as": "Conectat ca {{email}}",
   "account.logout": "Deconectează-te",
   "account.delete": "Șterge contul",
   "account.deleteConfirm": "Îți ștergi contul? Vei părăsi toate grupurile, iar adresa de e-mail și numele tău vor fi șterse. Nu se poate anula.",

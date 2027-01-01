@@ -245,7 +245,6 @@ export default {
   "account.other": "Nouveau code ou autre adresse",
   "account.welcome": "C'est fait ! Tu es connecté.",
   "account.dropped": "Tu es connecté. Tu étais deux fois dans {{groups}}. Tu y continues avec le joueur de ton compte.",
-  "account.as": "Connecté avec {{email}}",
   "account.logout": "Se déconnecter",
   "account.delete": "Supprimer le compte",
   "account.deleteConfirm": "Supprimer ton compte ? Tu quittes tous tes groupes, et ton adresse e-mail et ton nom sont effacés. C'est irréversible.",
