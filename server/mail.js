@@ -1,4 +1,4 @@
-// Verstuurt mail via SMTP met TLS (bijvoorbeeld Gmail of Resend). Zonder SMTP_HOST staat inloggen met e-mail uit.
+// Verstuurt mail via SMTP met TLS (bijvoorbeeld Resend). Zonder SMTP_HOST staat inloggen met e-mail uit.
 import { randomUUID } from "node:crypto";
 import { connect as connectPlain } from "node:net";
 import { connect as connectTls } from "node:tls";
