@@ -1,0 +1,102 @@
+<button
+  type="button"
+  class="user-menu-trigger"
+  [matMenuTriggerFor]="accountMenu"
+  aria-haspopup="menu"
+  [attr.aria-label]="triggerLabel() || displayLabel()"
+  [disabled]="disabled()"
+>
+  <span class="user-menu-avatar" aria-hidden="true">
+    @if (avatarUrl(); as src) {
+      <img [src]="src" alt="" class="user-menu-avatar-image" />
+    } @else {
+      <span class="user-menu-avatar-initials">{{ initials() }}</span>
+    }
+  </span>
+
+  @if (badgeCount() > 0) {
+    <span class="user-menu-notification-badge" aria-hidden="true">
+      {{ badgeCount() > 99 ? '99+' : badgeCount() }}
+    </span>
+  }
+
+  <span class="user-menu-label">{{ displayLabel() }}</span>
+  <svg class="user-menu-chevron" viewBox="0 -960 960 960" aria-hidden="true">
+    <path [attr.d]="icons.more" />
+  </svg>
+</button>
+
+<mat-menu #accountMenu="matMenu" class="user-menu-panel" [xPosition]="xPosition()">
+  <div class="user-menu-header" role="presentation">
+    <span class="user-menu-header-avatar" aria-hidden="true">
+      @if (avatarUrl(); as src) {
+        <img [src]="src" alt="" class="user-menu-header-avatar-image" />
+      } @else {
+        <span class="user-menu-header-avatar-initials">{{ initials() }}</span>
+      }
+    </span>
+    <span class="user-menu-header-text">
+      <span class="user-menu-header-name">{{ displayLabel() }}</span>
+      @if (displaySubLabel(); as sub) {
+        <span class="user-menu-header-username">{{ sub }}</span>
+      }
+    </span>
+  </div>
+
+  @for (item of visibleItems(); track item.id) {
+    @if (item.children; as children) {
+      <button mat-menu-item type="button" [matMenuTriggerFor]="submenu">
+        <img class="user-menu-item-image" [src]="item.imageUrl" alt="" />
+        <span class="user-menu-item-label">{{ item.label }}</span>
+      </button>
+      <mat-menu #submenu="matMenu" class="user-menu-panel">
+        @for (child of children; track child.id) {
+          <button
+            mat-menu-item
+            type="button"
+            [attr.lang]="child.lang"
+            [attr.aria-current]="child.current ? 'true' : null"
+            (click)="onItemClick(child)"
+          >
+            <img class="user-menu-item-image" [src]="child.imageUrl" alt="" />
+            <span class="user-menu-item-label">{{ child.label }}</span>
+          </button>
+        }
+      </mat-menu>
+    } @else {
+      <button
+        mat-menu-item
+        type="button"
+        [class.user-menu-item-danger]="item.danger"
+        [disabled]="!!item.disabled"
+        (click)="onItemClick(item)"
+      >
+        @if (item.icon; as icon) {
+          <svg class="user-menu-item-icon" viewBox="0 -960 960 960" aria-hidden="true">
+            <path [attr.d]="icons[icon]" />
+          </svg>
+        }
+        <span class="user-menu-item-label">{{ item.label }}</span>
+        @if (item.badgeText || (item.badgeCount !== undefined && item.badgeCount !== null)) {
+          <span class="user-menu-item-badge">{{ item.badgeText ?? item.badgeCount }}</span>
+        }
+      </button>
+    }
+
+    @if (item.dividerAfter) {
+      <mat-divider></mat-divider>
+    }
+  }
+
+  @if (showSignOut()) {
+    @if (visibleItems().length > 0) {
+      <mat-divider></mat-divider>
+    }
+    <button mat-menu-item type="button" (click)="onSignOutClick()">
+      <svg class="user-menu-item-icon" viewBox="0 -960 960 960" aria-hidden="true">
+        <path [attr.d]="icons.logout" />
+      </svg>
+      <span class="user-menu-item-label">{{ signOutLabel() }}</span>
+    </button>
+  }
+</mat-menu>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\PictureCheck.Application\PictureCheck.Application.csproj" />
+  </ItemGroup>
+
+</Project>

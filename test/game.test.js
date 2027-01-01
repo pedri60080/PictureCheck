@@ -1,22 +1,18 @@
-// Speelt een ronde tegen de Cloudflare-versie, of met het argument "node" tegen de Docker-versie.
+// Speelt een ronde tegen de gebouwde server (backend/publish), zoals een browser dat doet.
 import assert from "node:assert";
-import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
+import { startServer } from "./server.js";
 
 // Overdag in deze tijdzone, op welk moment de test ook draait: 's nachts staat de speelklok stil.
 const offset = 12 - new Date().getUTCHours();
 const zone = `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`;
 
-const onNode = process.argv[2] === "node";
-const state = onNode ? mkdtempSync(join(tmpdir(), "picturecheck-")) : ".wrangler/test";
-if (!onNode) rmSync(state, { recursive: true, force: true });
-const server = onNode
-  ? spawn("node", ["server/index.js"], { stdio: "inherit", detached: true, env: { ...process.env, PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9", CAMERA_REQUIRED: "false", PUBLIC_URL: "https://voorbeeld.test" } })
-  : spawn("npx", ["wrangler", "dev", "--port", "8799", "--persist-to", state, "--test-scheduled"], { stdio: "ignore", detached: true });
+const state = mkdtempSync(join(tmpdir(), "picturecheck-"));
+const server = startServer({ PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9", CAMERA_REQUIRED: "false", PUBLIC_URL: "https://voorbeeld.test" });
 const base = "http://127.0.0.1:8799";
 
 async function call(token, method, path, data, ip = "1.2.3.4") {
@@ -34,8 +30,7 @@ try {
   for (let i = 0; ; i++) {
     try { await fetch(`${base}/api/config`); break; } catch (e) { if (i > 60) throw e; await new Promise((r) => setTimeout(r, 500)); }
   }
-  // Zonder instelling is de camera verplicht; de Node-versie start hier met de flag uit.
-  assert.equal((await (await fetch(`${base}/api/config`)).json()).cameraRequired, !onNode);
+  assert.equal((await (await fetch(`${base}/api/config`)).json()).cameraRequired, false);
   const [anna, bob, cas] = [randomUUID(), randomUUID(), randomUUID()];
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
@@ -219,9 +214,9 @@ try {
     db.close();
     return rows.map((r) => [r.lang, r.endpoint]);
   };
-  if (onNode) assert.deepEqual(pushLang(), [["fr", subscription.endpoint]]);
+  assert.deepEqual(pushLang(), [["fr", subscription.endpoint]]);
   assert.deepEqual(await inLang("es", "/language", "POST"), { ok: true });
-  if (onNode) assert.deepEqual(pushLang(), [["es", subscription.endpoint]]);
+  assert.deepEqual(pushLang(), [["es", subscription.endpoint]]);
   await inLang("es", `${url2}/push`, "POST", { subscription: null });
 
   // Groep verlaten: de langst deelnemende speler neemt het over, en de laatste ruimt de groep op.
@@ -318,7 +313,7 @@ try {
   for (let i = 0; i < 4; i++) codes.push((await call(anna, "POST", "/groups", { name: "x", player: "A" }, "9.9.9.9")).status);
   assert.deepEqual(codes, [201, 201, 201, 429]);
 
-  if (onNode) {
+  {
     assert.deepEqual((await call(anna, "GET", "/deploy-version")).body, { version: "v9.9.9" });
     assert.equal((await call(bob, "POST", `${url}/photos`, new Uint8Array(900_000))).status, 413);
     const page = await fetch(base);
@@ -326,20 +321,25 @@ try {
     const html = await page.text();
     assert.match(html, /rel="canonical" href="https:\/\/voorbeeld\.test\/"/);
     assert.match(html, /og:image" content="https:\/\/voorbeeld\.test\/delen\.png"/);
-    // Na een release mag niemand oude schermen uit de cache krijgen.
-    for (const [file, type] of [["app.js", "javascript"], ["style.css", "css"], ["icon.svg", "svg"]]) {
-      assert.ok(html.includes(`"/v/v9.9.9/${file}"`) && !html.includes(`"/${file}"`), file);
-      const res = await fetch(`${base}/v/v9.9.9/${file}`);
-      assert.deepEqual([res.status, res.headers.get("content-type").includes(type)], [200, true]);
+    // Na een release mag niemand oude schermen uit de cache krijgen: de pagina zelf wordt altijd nagekeken, de rest heeft een hash in de naam.
+    assert.equal(page.headers.get("cache-control"), "no-cache");
+    const files = [...html.matchAll(/(?:src|href)="(?:\/|\.\/)?((?:main|styles)-[\w-]+\.(?:js|css))"/g)].map((m) => m[1]);
+    assert.equal(files.length, 2, "main en styles");
+    for (const file of files) {
+      const res = await fetch(`${base}/${file}`);
+      assert.deepEqual([res.status, res.headers.get("cache-control")], [200, "public, max-age=31536000, immutable"], file);
     }
-    assert.equal((await fetch(`${base}/v/v9.9.9/lang-nl.js`)).status, 200);
-    assert.equal((await fetch(`${base}/v/v9.9.9/_headers`)).status, 404);
-    assert.equal((await fetch(`${base}/_headers`)).status, 404);
-  } else assert.equal((await fetch(`${base}/__scheduled?cron=*`)).status, 200);
+    assert.equal((await fetch(`${base}/sw.js`)).headers.get("cache-control"), "no-cache");
+    // Elke pagina heeft een eigen nonce, anders mogen de stijlen van Angular niet.
+    const nonce = html.match(/ngCspNonce="([^"]+)"/i)[1];
+    assert.ok(page.headers.get("content-security-policy").includes(`'nonce-${nonce}'`));
+    assert.ok(!(await (await fetch(base)).text()).includes(nonce));
+    assert.equal((await fetch(`${base}/bestaat-niet.js`)).status, 404);
+  }
   assert.equal((await call(anna, "DELETE", url)).status, 200);
   assert.equal((await call(anna, "GET", `${url}/invite`)).status, 404);
-  console.log(`spel (${onNode ? "node" : "cloudflare"}): ok`);
+  console.log("spel: ok");
 } finally {
-  process.kill(-server.pid);
-  if (onNode) rmSync(state, { recursive: true, force: true });
+  server.kill();
+  rmSync(state, { recursive: true, force: true });
 }

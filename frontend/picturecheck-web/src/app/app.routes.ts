@@ -1,0 +1,41 @@
+import { inject } from '@angular/core';
+import {
+  ActivatedRouteSnapshot,
+  BaseRouteReuseStrategy,
+  Router,
+  Routes,
+  UrlTree,
+} from '@angular/router';
+
+import { Language } from './core/language';
+import { PlayerToken } from './core/player-token';
+import { Session } from './core/session';
+
+/** Van de ene groep naar de andere begint de pagina opnieuw. */
+export class FreshPages extends BaseRouteReuseStrategy {
+  override shouldReuseRoute(next: ActivatedRouteSnapshot, now: ActivatedRouteSnapshot): boolean {
+    return super.shouldReuseRoute(next, now) && next.params['id'] === now.params['id'];
+  }
+}
+
+/** Een persoonlijke herstellink zet dit toestel over naar de speler van die link. */
+function restorePlayer(route: ActivatedRouteSnapshot): UrlTree {
+  const token = route.params['token'] as string;
+  const known = inject(PlayerToken).value() === token;
+  if (/^[0-9a-f-]{36}$/.test(token) && !known && confirm(inject(Language).t('restore.confirm')))
+    inject(Session).restore(token);
+  return inject(Router).parseUrl('/');
+}
+
+// Deze adressen staan in uitnodigingen, herstellinks en pushberichten (sw.js): niet veranderen.
+export const routes: Routes = [
+  {
+    path: 'g/:id',
+    loadComponent: () => import('./features/group/group-page').then((m) => m.GroupPage),
+  },
+  { path: 'herstel/:token', canActivate: [restorePlayer], children: [] },
+  {
+    path: '**',
+    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
+  },
+];

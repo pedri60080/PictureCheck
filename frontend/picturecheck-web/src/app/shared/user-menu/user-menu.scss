@@ -1,0 +1,182 @@
+.user-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px 6px 6px;
+  border: none;
+  border-radius: 999px;
+  background: var(--mat-sys-surface-container-low, #f4f7fb);
+  color: var(--mat-sys-on-surface, #123);
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  transition: background-color 150ms ease-in-out;
+
+  &:hover:not(:disabled) {
+    background: var(--mat-sys-surface-container, #e8eef6);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.user-menu-avatar,
+.user-menu-header-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--mat-sys-primary-container, #dbeafe);
+  color: var(--mat-sys-on-primary-container, #1e40af);
+  flex-shrink: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.user-menu-header-avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 0.875rem;
+}
+
+.user-menu-avatar-image,
+.user-menu-header-avatar-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.user-menu-label {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-chevron {
+  display: inline-block;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  color: var(--mat-sys-on-surface-variant, #667);
+  user-select: none;
+}
+
+.user-menu-notification-badge {
+  position: absolute;
+  top: -2px;
+  left: 26px;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--m3-error, #ba1a1a);
+  color: var(--m3-on-error, #ffffff);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.user-menu-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 10px;
+  min-width: 220px;
+}
+
+.user-menu-header-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.user-menu-header-name {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--mat-sys-on-surface, #123);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-header-username {
+  font-size: 0.8125rem;
+  color: var(--mat-sys-on-surface-variant, #667);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu-item-icon {
+  display: inline-block;
+  margin-right: 12px;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  line-height: 20px;
+  vertical-align: middle;
+  color: var(--mat-sys-on-surface-variant, #667);
+  user-select: none;
+}
+
+.user-menu-item-label {
+  flex: 1;
+}
+
+.user-menu-item-badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--mat-sys-surface-variant, #f1f5f9);
+  color: var(--mat-sys-on-surface-variant, #475569);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+/* Toegevoegd voor PictureCheck */
+svg {
+  flex-shrink: 0;
+  fill: currentcolor;
+}
+
+.user-menu-header-avatar {
+  background: var(--sun);
+  color: #1d1740;
+}
+
+.user-menu-item-image {
+  width: 24px;
+  height: 16px;
+  margin-right: 10px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 20%);
+  vertical-align: middle;
+}
+
+.user-menu-item-danger,
+.user-menu-item-danger .user-menu-item-icon {
+  color: light-dark(#d0264f, #ff7d99);
+}
+
+[aria-current] {
+  background: var(--bg);
+}
+
+@media (width < 560px) {
+  .user-menu-label {
+    display: none;
+  }
+}

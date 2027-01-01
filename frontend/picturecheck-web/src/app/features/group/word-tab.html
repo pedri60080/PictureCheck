@@ -1,0 +1,126 @@
+@let data = store.data();
+@let group = store.id;
+
+@if (data.requests.length) {
+  <section>
+    <h2>{{ language.t('requests.title') }}</h2>
+    @for (player of data.requests; track player.id) {
+      <div class="row">
+        <span>{{ player.name }}</span>
+        <div class="actions">
+          <button
+            class="small"
+            type="button"
+            (click)="store.post('/players/' + player.id, { action: 'accept' })"
+          >
+            {{ language.t('requests.accept') }}
+          </button>
+          <button
+            class="small plain"
+            type="button"
+            (click)="store.post('/players/' + player.id, { action: 'remove' })"
+          >
+            {{ language.t('requests.refuse') }}
+          </button>
+        </div>
+      </div>
+    }
+  </section>
+}
+
+@if (data.night) {
+  <p class="muted night">{{ language.t('word.night', { time: language.when(data.night) }) }}</p>
+}
+@if (data.champion; as champion) {
+  <section class="champion">
+    <h2>{{ language.t('champion.title', { name: champion.name }) }}</h2>
+    <p class="muted">{{ language.t('champion.text', { points: champion.points }) }}</p>
+  </section>
+}
+
+@if (data.word; as word) {
+  <app-current-word [word]="word" />
+  @if (word.held; as held) {
+    <section>
+      <h2>{{ language.t('held.title') }}</h2>
+      <app-photo
+        [group]="group"
+        [photo]="held"
+        kind="photo"
+        [caption]="language.t('held.caption', { word: word.word })"
+      />
+      <p class="muted">{{ language.t('held.info') }}</p>
+      @if (store.open() && !word.blocked) {
+        <button class="big" type="button" (click)="store.post('/photos/' + held + '/submit')">
+          {{ language.t('held.submit') }}
+        </button>
+      }
+      <button class="big plain" type="button" (click)="discard(held)">
+        {{ language.t('held.discard') }}
+      </button>
+    </section>
+  }
+  @for (photo of data.photos; track photo.id) {
+    <app-review-photo [photo]="photo" [word]="word.word" />
+  }
+} @else if (data.canChoose) {
+  <app-choose-word />
+} @else {
+  <section>
+    <p class="center">
+      {{ language.t('word.waiting', { name: store.nameOf(data.group.pickerId) }) }}
+    </p>
+    @if (data.anyoneAt; as time) {
+      <p class="muted center">
+        {{ language.t('word.waitingUntil', { time: language.when(time) }) }}
+      </p>
+    }
+  </section>
+}
+
+@if (data.attempts.length && store.topic(); as topic) {
+  <section>
+    <h2>
+      {{
+        data.word
+          ? language.t('attempts.earlier')
+          : language.t('attempts.title', { word: topic.word })
+      }}
+    </h2>
+    <div class="attempts">
+      @for (attempt of data.attempts; track attempt.id) {
+        @let name = store.nameOf(attempt.playerId);
+        @let verdict =
+          language.t(
+            attempt.status === 'approved'
+              ? 'verdict.approved'
+              : attempt.status === 'fake'
+                ? 'verdict.fake'
+                : 'verdict.rejected'
+          );
+        <div>
+          <app-photo
+            [group]="group"
+            [photo]="attempt.id"
+            kind="thumb"
+            [caption]="language.t('photo.caption', { word: topic.word, name }) + ', ' + verdict"
+          />
+          <strong>{{ name }}</strong>
+          <span class="muted">{{ verdict }}</span>
+          <div class="ballot">
+            <app-voters [votes]="attempt.votes" [reporters]="attempt.reporters" />
+          </div>
+        </div>
+      }
+    </div>
+  </section>
+}
+
+@if (data.players.length < 2) {
+  <section>
+    <p class="center">{{ language.t('alone') }}</p>
+    <button class="big" type="button" (click)="store.shareInvite()">
+      {{ language.t('invite.button') }}
+    </button>
+  </section>
+}

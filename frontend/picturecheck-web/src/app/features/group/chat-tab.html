@@ -1,0 +1,77 @@
+@if (store.topic(); as topic) {
+  <div class="chat">
+    <!-- Een streepje per onderwerp; tik erop om ernaartoe te springen. -->
+    <mr-toc-rail
+      [target]="list"
+      selector=".topic h2"
+      [offset]="140"
+      [label]="language.t('chat.topics')"
+    />
+    <div class="thread">
+      <div #list class="messages">
+        @if (chat()?.more) {
+          <button class="small plain" type="button" (click)="older()">
+            {{ language.t('chat.older') }}
+          </button>
+        }
+        @for (word of words(); track word.id) {
+          <div class="topic" [class.current]="word.status === 'open'">
+            @if (word.photoId) {
+              <app-photo
+                [group]="store.id"
+                [photo]="word.photoId"
+                kind="pic"
+                [caption]="language.t('photo.caption', { word: word.word, name: word.winner })"
+              />
+            } @else {
+              <span class="pic" aria-hidden="true">{{ icons[word.status] }}</span>
+            }
+            <div>
+              <h2 [id]="'topic-' + word.id">{{ word.word }}</h2>
+              <p class="muted">
+                {{ result(word) }}
+                @if (word.chosenBy) {
+                  · {{ language.t('chat.by', { name: word.chosenBy }) }}
+                }
+              </p>
+              <p class="muted">{{ language.date(word.created) }}</p>
+            </div>
+          </div>
+          @for (item of word.talk; track item.id) {
+            @if (item.comment) {
+              <app-message [comment]="item.comment" />
+            } @else {
+              @let miss = item.miss;
+              @let maker = language.t('photo.of', { name: miss.name });
+              @let verdict =
+                language.t(miss.status === 'fake' ? 'verdict.fake' : 'verdict.rejected');
+              <div class="topic miss">
+                <app-photo
+                  [group]="store.id"
+                  [photo]="miss.id"
+                  kind="pic"
+                  [caption]="maker + ', ' + verdict"
+                />
+                <div>
+                  <p>
+                    <strong>{{ maker }}</strong>
+                  </p>
+                  <p class="muted">{{ verdict }}, {{ language.when(miss.created) }}</p>
+                  <app-voters [votes]="miss.votes" [reporters]="miss.reporters" />
+                </div>
+              </div>
+            }
+          }
+        }
+        @if (quiet()) {
+          <p class="muted center">{{ language.t('chat.empty') }}</p>
+        }
+      </div>
+      <app-composer [word]="topic.id" />
+    </div>
+  </div>
+} @else {
+  <section>
+    <p class="muted center">{{ language.t('chat.none') }}</p>
+  </section>
+}

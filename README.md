@@ -33,18 +33,28 @@ Fotospel voor op je telefoon. De spelleider kiest een onderwerp; wie als eerste 
 - Je kunt een groep verlaten en later weer meedoen; je Pinkies blijven bewaard. De spelleider kan een ander aanwijzen als spelleider. Vertrekt hij zonder dat te doen, dan neemt de speler die het langst meedoet het over. Vertrekt de laatste speler, dan verdwijnt de groep.
 - Spelers kunnen op elk onderwerp reageren, ook na afloop van de ronde. De chat loopt door over alle onderwerpen, met een kaart per onderwerp. De schrijver en de spelleider kunnen een reactie verwijderen.
 
-De getallen staan in `src/rules.js`.
+De getallen staan in `backend/src/PictureCheck.Domain/Rules.cs`.
 
-## Online zetten op Cloudflare
+## Opbouw
 
-1. Zet R2 aan in het Cloudflare-dashboard (vraagt een betaalmethode, ook voor het gratis tegoed).
-2. Ga naar **Workers & Pages → Create → Import a repository** en kies deze repo. Houd de naam `picturecheck` en het deploycommando `npx wrangler deploy`. De database en fotobucket worden automatisch aangemaakt.
-3. Maak onder **Turnstile** een widget voor het adres van de app. Voeg bij de Worker onder **Settings → Variables and Secrets** toe, als *Secret*:
-   - `TURNSTILE_SITE_KEY`
-   - `TURNSTILE_SECRET`
-   - `PUSH_CONTACT`: `mailto:jouw@adres.nl` (nodig voor meldingen)
+- `frontend/picturecheck-web`: de schermen, in Angular.
+- `backend/src`: de server, in .NET. `Domain` bevat de spelregels en de speelklok, `Application` het spel zelf en de database (SQLite), `Infrastructure` foto's, mail en pushberichten, en `Api` de HTTP-kant.
+- `test`: een heel spel en het inloggen, gespeeld tegen de gebouwde server.
 
-Zonder de Turnstile-waarden werkt de app, maar staat de botcontrole **uit**.
+## Draaien met Docker
+
+    docker build -f docker/Dockerfile -t picturecheck .
+    docker run -p 8080:8080 -v ./data:/data picturecheck
+
+Database en foto's staan in `/data`. Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Zet er dus een proxy met een certificaat voor.
+
+| Variabele | Betekenis |
+|---|---|
+| `PUBLIC_URL` | `https://jouw.adres`, voor zoekmachines en het plaatje bij gedeelde links |
+| `CAMERA_REQUIRED` | `false` laat ook bestaande foto's toe, zie hieronder |
+| `PUSH_CONTACT` | `mailto:jouw@adres.nl`, nodig voor meldingen |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET` | botcontrole van Cloudflare bij een nieuwe groep; zonder deze waarden staat die uit |
+| `SMTP_…`, `MAIL_FROM` | mail voor het inloggen, zie Accounts |
 
 ## Feature flag: camera verplicht
 
@@ -52,33 +62,22 @@ Standaard kan een speler alleen een foto insturen via de camera in de app. Met d
 
 ## Talen
 
-Nederlands (standaard), Brits Engels, Duits, Frans, Spaans en Roemeens. Elke speler kiest zelf met de vlag in de kopbalk; de keuze blijft op het toestel bewaard. Alleen teksten van de app worden vertaald, nooit onderwerpen, namen of reacties van spelers.
+Nederlands (standaard), Brits Engels, Duits, Frans, Spaans en Roemeens. Elke speler kiest zelf met de vlag in de kopbalk; de keuze blijft op het toestel bewaard. Wie is ingelogd, kiest de taal in het gebruikersmenu. Alleen teksten van de app worden vertaald, nooit onderwerpen, namen of reacties van spelers.
 
-- `public/lang-<taal>.js`: schermteksten.
-- `src/lang/<taal>.js`: foutmeldingen en pushberichten. Een pushbericht komt in de taal van de ontvanger.
+- `frontend/picturecheck-web/src/app/i18n/<taal>.json`: schermteksten.
+- `backend/src/PictureCheck.Application/Texts/<taal>.json`: foutmeldingen en pushberichten. Een pushbericht komt in de taal van de ontvanger.
 
-Een tekst toevoegen doe je in alle vijf de talen; `npm test` controleert dat.
+Een tekst toevoegen doe je in alle zes de talen; de tests controleren dat.
 
 ## Vindbaar in zoekmachines
 
 De voorpagina mag in zoekmachines, in het Nederlands. Groepen hebben geen eigen adres dat een zoekmachine ziet (alles achter `#` valt weg) en foto's zijn alleen voor leden. `robots.txt` sluit de lijst met open groepen uit.
 
-Zet bij de Docker-versie `PUBLIC_URL=https://jouw.adres` voor het vaste adres en het plaatje bij gedeelde links.
-
-## Draaien met Docker
-
-    docker build -f docker/Dockerfile -t picturecheck .
-    docker run -p 8080:8080 -v ./data:/data picturecheck
-
-`server/` vervangt de Cloudflare-diensten: SQLite in plaats van D1, bestanden in plaats van R2 en een timer in plaats van de cron. Alles staat in `/data`. De spelcode in `src/` is voor beide gelijk. De instellingen hierboven zijn hier omgevingsvariabelen.
-
-Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Zet er dus een proxy met een certificaat voor.
-
 ## Accounts (optioneel)
 
 Spelen kan zonder account. Wie zijn groepen en Pinkies wil bewaren of op een ander toestel wil verder spelen, vult een e-mailadres in en krijgt een code van 6 cijfers. Er is geen wachtwoord. De code werkt 10 minuten, een keer, en alleen op het toestel waar hij is aangevraagd. Andere spelers zien het adres niet. Een account verwijderen wist het adres en de naam.
 
-De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` is inloggen niet zichtbaar en blijft de herstellink in gebruik.
+De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` is inloggen niet zichtbaar. Herstellinks uit eerdere versies (`#/herstel/…`) blijven werken.
 
 | Variabele | Betekenis |
 |---|---|
@@ -88,14 +87,14 @@ De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` 
 | `SMTP_PASS` | wachtwoord, bij Resend een API-sleutel |
 | `MAIL_FROM` | afzender, op een domein dat bij de mailserver is goedgekeurd; standaard gelijk aan `SMTP_USER` |
 
-Dit werkt alleen met de Docker-versie, nog niet op Cloudflare Workers.
-
 ## Lokaal
 
-    npm install
-    npm run dev    # http://localhost:8787
-    npm test
-    ./start.sh     # Docker-versie zonder Docker, http://localhost:4308
+Nodig: .NET 10 en Node 22.
+
+    ./start.sh     # bouwt en start, http://localhost:4308
+    ./test.sh      # alle tests
+
+Werk je aan de schermen, start dan ook `npm start` in `frontend/picturecheck-web` (http://localhost:4309); die gebruikt de server op poort 4308.
 
 ## Misbruikbeperking
 
@@ -105,4 +104,4 @@ Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag 
 
 - De app biedt standaard alleen live camerabeeld, maar een handige speler kan dat omzeilen (virtuele camera, rechtstreeks uploaden, een scherm fotograferen). De groep is de controle.
 - Er is geen moderatie op groepsnamen in de openbare lijst.
-- Op een iPhone werken meldingen alleen vanaf het beginscherm; log daar in met je account (of gebruik de herstellink) om dezelfde speler te blijven.
+- Op een iPhone werken meldingen alleen vanaf het beginscherm; log daar in met je account om dezelfde speler te blijven.

@@ -1,12 +1,12 @@
-// Inloggen met een code per e-mail, tegen de Docker-versie en een nagemaakte mailserver.
+// Inloggen met een code per e-mail, tegen de gebouwde server en een nagemaakte mailserver.
 import assert from "node:assert";
-import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { startServer } from "./server.js";
 
 const mails = [];
 let refuse = false;
@@ -37,8 +37,8 @@ const smtp = createServer((socket) => {
 await new Promise((resolve) => smtp.listen(0, "127.0.0.1", resolve));
 
 const state = mkdtempSync(join(tmpdir(), "picturecheck-"));
-const server = spawn("node", ["--disable-warning=ExperimentalWarning", "server/index.js"], { stdio: ["ignore", "ignore", "ignore"], env: { ...process.env, PORT: "8798", DATA_DIR: state,
-  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port), SMTP_TLS: "false", SMTP_USER: "app@example.com", SMTP_PASS: "aaaa bbbb cccc" } });
+const server = startServer({ PORT: "8798", DATA_DIR: state,
+  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port), SMTP_TLS: "false", SMTP_USER: "app@example.com", SMTP_PASS: "aaaa bbbb cccc" });
 const call = async (token, method, path, data, ip = "1.1.1.1", lang = "nl") => {
   const res = await fetch(`http://127.0.0.1:8798/api${path}`, { method, body: data && JSON.stringify(data),
     headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": ip, "x-lang": lang, "content-type": "application/json" } });
