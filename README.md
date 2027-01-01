@@ -39,9 +39,18 @@ Zonder de Turnstile-waarden werkt de app, maar staat de botcontrole **uit**.
 
 Standaard kan een speler alleen een foto insturen via de camera in de app. Met de variabele `CAMERA_REQUIRED=false` verschijnt ook de knop **Kies een foto** voor een bestaande foto. Dat is bedoeld voor de testfase.
 
+## Talen
+
+Nederlands (standaard), Engels, Duits, Frans en Spaans. Elke speler kiest zelf met de vlag in de kopbalk; de keuze blijft op het toestel bewaard. Alleen teksten van de app worden vertaald, nooit woorden, namen of reacties van spelers.
+
+- `public/lang-<taal>.js`: schermteksten.
+- `src/lang/<taal>.js`: foutmeldingen en pushberichten. Een pushbericht komt in de taal van de ontvanger.
+
+Een tekst toevoegen doe je in alle vijf de talen; `npm test` controleert dat.
+
 ## Vindbaar in zoekmachines
 
-De voorpagina mag in zoekmachines. Groepen hebben geen eigen adres dat een zoekmachine ziet (alles achter `#` valt weg) en foto's zijn alleen voor leden. `robots.txt` sluit de lijst met open groepen uit.
+De voorpagina mag in zoekmachines, in het Nederlands. Groepen hebben geen eigen adres dat een zoekmachine ziet (alles achter `#` valt weg) en foto's zijn alleen voor leden. `robots.txt` sluit de lijst met open groepen uit.
 
 Zet bij de Docker-versie `PUBLIC_URL=https://jouw.adres` voor het vaste adres en het plaatje bij gedeelde links.
 

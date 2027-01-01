@@ -1,5 +1,6 @@
 // Live camerabeeld. Een bestaande foto kiezen kan alleen als de feature flag CAMERA_REQUIRED uit staat.
 import { h } from "./dom.js";
+import { t } from "./i18n.js";
 
 const MAX_SIDE = 1280;
 
@@ -14,7 +15,7 @@ function toJpeg(source, width, height) {
 }
 
 export async function fileToJpeg(file) {
-  const bitmap = await createImageBitmap(file).catch(() => { throw new Error("Dit bestand is geen leesbare foto."); });
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error(t("camera.unreadable")); });
   return toJpeg(bitmap, bitmap.width, bitmap.height);
 }
 
@@ -23,12 +24,12 @@ export async function openCamera(word, send, chosen) {
   let stream, url, facing = "environment";
   const video = h("video", { autoplay: true, playsinline: true });
   video.muted = true;
-  const preview = h("img", { alt: "Jouw foto", hidden: true });
-  const hint = h("p", {}, `"${word}" + je pink in beeld!`);
+  const preview = h("img", { alt: t("photo.yours"), hidden: true });
+  const hint = h("p", {}, t("camera.hint", { word }));
   const bar = h("div", { class: "bar" });
   const root = h("div", { id: "camera" }, hint, video, preview, bar);
 
-  const stop = () => stream?.getTracks().forEach((t) => t.stop());
+  const stop = () => stream?.getTracks().forEach((track) => track.stop());
   const close = () => { stop(); if (url) URL.revokeObjectURL(url); root.remove(); removeEventListener("hashchange", close); };
 
   async function start() {
@@ -36,9 +37,9 @@ export async function openCamera(word, send, chosen) {
     preview.hidden = true;
     video.hidden = false;
     bar.replaceChildren(
-      h("button", { class: "plain", onclick: close }, "Sluiten"),
-      h("button", { class: "shutter", "aria-label": "Maak foto", onclick: shoot }),
-      h("button", { class: "plain", onclick: () => { facing = facing === "environment" ? "user" : "environment"; start(); } }, "Draai"),
+      h("button", { class: "plain", onclick: close }, t("close")),
+      h("button", { class: "shutter", "aria-label": t("camera.shoot"), onclick: shoot }),
+      h("button", { class: "plain", onclick: () => { facing = facing === "environment" ? "user" : "environment"; start(); } }, t("camera.turn")),
     );
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -48,7 +49,7 @@ export async function openCamera(word, send, chosen) {
       video.srcObject = stream;
       await video.play();
     } catch {
-      hint.textContent = "Geen toegang tot de camera. Geef toestemming in je browserinstellingen.";
+      hint.textContent = t("camera.denied");
     }
   }
 
@@ -70,8 +71,8 @@ export async function openCamera(word, send, chosen) {
       buttons.forEach((b) => (b.disabled = true));
       if (await send(blob, hold)) close(); else buttons.forEach((b) => (b.disabled = false));
     } }, label);
-    bar.replaceChildren(chosen ? h("button", { class: "plain", onclick: close }, "Sluiten") : h("button", { class: "plain", onclick: start }, "Opnieuw"),
-      sendButton("🃏 Pokeren", true), sendButton("Insturen", false));
+    bar.replaceChildren(chosen ? h("button", { class: "plain", onclick: close }, t("close")) : h("button", { class: "plain", onclick: start }, t("camera.again")),
+      sendButton(t("camera.hold"), true), sendButton(t("camera.send"), false));
   }
 
   addEventListener("hashchange", close);

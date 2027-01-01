@@ -258,6 +258,25 @@ try {
     assert.deepEqual([after.word, after.refused, after.canChoose], [null, "maan", true], kind);
   }
 
+  // Talen: fouten in de taal van de app, woorden blijven zoals ze zijn, en een andere taal geldt ook voor de meldingen.
+  const inLang = async (lang, path, method = "GET", data) => (await (await fetch(`${base}/api${path}`, { method, body: data && JSON.stringify(data),
+    headers: { authorization: `Bearer ${bob}`, "x-lang": lang, "cf-connecting-ip": "3.3.3.3" } })).json());
+  assert.equal((await inLang("en", "/groups/00000000-0000-0000-0000-000000000000/invite")).error, "This group does not exist (any more).");
+  assert.equal((await inLang("xx", "/groups/00000000-0000-0000-0000-000000000000/invite")).error, "Deze groep bestaat niet (meer).");
+  assert.match((await inLang("de", `${url2}/words`, "POST", { word: "x" })).error, /^Es läuft schon ein Wort: „[abc]“\.$/);
+  const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/test", keys: { p256dh: Buffer.alloc(65).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") } };
+  assert.deepEqual(await inLang("fr", `${url2}/push`, "POST", { subscription }), { ok: true });
+  const pushLang = () => {
+    const db = new DatabaseSync(join(state, "picturecheck.db"));
+    const rows = db.prepare("SELECT push FROM players WHERE push IS NOT NULL").all().map((r) => JSON.parse(r.push));
+    db.close();
+    return rows.map((r) => [r.lang, r.endpoint]);
+  };
+  if (onNode) assert.deepEqual(pushLang(), [["fr", subscription.endpoint]]);
+  assert.deepEqual(await inLang("es", "/language", "POST"), { ok: true });
+  if (onNode) assert.deepEqual(pushLang(), [["es", subscription.endpoint]]);
+  await inLang("es", `${url2}/push`, "POST", { subscription: null });
+
   // Groep verlaten: de langst deelnemende speler neemt het over, en de laatste ruimt de groep op.
   {
     const [host, old, young] = [randomUUID(), randomUUID(), randomUUID()];
