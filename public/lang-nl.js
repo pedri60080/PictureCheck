@@ -117,8 +117,6 @@ export default {
   "votes.withdraw": "Trek mijn stem in",
   "votes.reportedBy": "Gemeld door",
   "votes.refusedBy": "Afgekeurd door",
-  "votes.who": "Wie stemde wat? {{up}} omhoog, {{down}} omlaag",
-  "votes.whoFor": "Wie stemde wat bij {{name}}?",
 
   "fake.button": "🚩 Fake {{n}}/{{needed}}",
   "fake.confirm.one": "Foto van {{name}} melden als fake? Bij {{n}} melding kost dat {{name}} {{penalty}} Pinkies.",

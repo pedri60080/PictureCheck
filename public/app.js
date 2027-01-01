@@ -21,7 +21,7 @@ const chats = new Map(); // laatst opgehaalde chat per groep
 const chatSize = new Map(); // hoeveel woorden de chat terugkijkt
 let tab = "word"; // het gekozen tabblad in een groep
 const drafts = new Map(); // tekst die nog niet verstuurd is, zodat verversen of wisselen van tabblad niets wist
-const openVotes = new Set(); // foto's en woorden waarbij je ziet wie wat stemde
+const openVotes = new Set(); // waar je ziet wie een woord afkeurde of een foto als fake meldde
 const openThreads = new Set(); // eerdere woorden waarvan de reacties openstaan
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
 
@@ -333,14 +333,14 @@ function render(id, data) {
   const sendPhoto = (blob, hold) => act(`/photos${hold ? "?hold=1" : ""}`, { method: "POST", photo: blob });
   const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
     picker.files[0] && run(async () => openCamera(word.word, sendPhoto, await fileToJpeg(picker.files[0]))) });
-  // Wie stemde wat? Zichtbaar na een tik, en na je eigen stem meteen.
+  // Wie op een foto stemde, staat er altijd bij. Meldingen en afkeuringen zie je na een tik.
   const names = (list) => list.map(nameOf).join(", ");
   const toggleVotes = (key) => {
     if (!openVotes.delete(key)) openVotes.add(key);
     render(id, data);
   };
-  const ballot = (key, rows, withdraw) => openVotes.has(key) && h("div", { class: "ballot" },
-    rows.filter(([, list]) => list.length).map(([label, list]) => h("p", {}, `${label} ${names(list)}`)),
+  const voters = (rows) => rows.filter(([, list]) => list.length).map(([label, list]) => h("p", {}, `${label} ${names(list)}`));
+  const ballot = (key, rows, withdraw) => openVotes.has(key) && h("div", { class: "ballot" }, voters(rows),
     withdraw && h("button", { class: "small plain", onclick: () => { openVotes.delete(key); withdraw(); } }, t("votes.withdraw")));
   const thumbs = (votes) => [["👍", true], ["👎", false]].map(([label, up]) => [label, votes.filter((v) => v.up === up).map((v) => v.playerId)]);
   const reportButton = (photo, maker, { reports, reporters, myReport: mine, penalty }, won) => {
@@ -520,21 +520,16 @@ function render(id, data) {
 
   for (const p of photos) {
     const own = p.playerId === me.id;
-    // Nog een keer op je eigen duim tikken toont of verbergt alleen de stemmen.
-    const vote = (up) => {
-      if (p.myVote === up) return toggleVotes(p.id);
-      openVotes.add(p.id);
-      act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
-    };
+    const vote = (up) => p.myVote !== up && act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
     parts.push(section(own ? t("photo.yours") : t("photo.of", { name: nameOf(p.playerId) }),
       image(id, p.id, "photo", t("photo.caption", { word: word.word, name: nameOf(p.playerId) })),
       !p.inReview ? h("p", { class: "muted" }, t("review.queue"))
         : [h("p", { class: "muted" }, t("review.question")),
-          own ? h("button", { class: "small plain", "aria-label": t("votes.who", { up: p.up, down: p.down }), "aria-expanded": String(openVotes.has(p.id)), disabled: !p.votes?.length, onclick: () => toggleVotes(p.id) }, `👍 ${p.up}   👎 ${p.down}`)
+          own ? h("p", {}, `👍 ${p.up}   👎 ${p.down}`)
             : h("div", { class: "votes" },
               h("button", { class: p.myVote === true ? "on" : "plain", onclick: () => vote(true) }, `👍 ${p.up}`),
               h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`)),
-          p.votes && ballot(p.id, thumbs(p.votes))],
+          h("div", { class: "ballot" }, voters(thumbs(p.votes)))],
       (!own || p.reports > 0) && h("div", { class: "fakes" }, reportButton(p.id, nameOf(p.playerId), p))));
   }
 
@@ -543,9 +538,7 @@ function render(id, data) {
   if (attempts.length) parts.push(section(word ? t("attempts.earlier") : t("attempts.title", { word: topic.word }), h("div", { class: "attempts" },
     attempts.map((a) => h("div", {}, image(id, a.id, "thumb", `${t("photo.caption", { word: topic.word, name: nameOf(a.playerId) })}, ${verdicts[a.status]}`),
       h("strong", {}, nameOf(a.playerId)), h("span", { class: "muted" }, verdicts[a.status]),
-      a.votes.length + a.reporters.length > 0 && h("button", { class: "small plain", "aria-label": t("votes.whoFor", { name: nameOf(a.playerId) }), "aria-expanded": String(openVotes.has(a.id)), onclick: () => toggleVotes(a.id) },
-        a.status === "fake" ? `🚩 ${a.reporters.length}` : thumbs(a.votes).map(([label, list]) => `${label} ${list.length}`).join(" ")),
-      ballot(a.id, [...thumbs(a.votes), ["🚩", a.reporters]]))))));
+      h("div", { class: "ballot" }, voters([...thumbs(a.votes), ["🚩", a.reporters]])))))));
 
   if (players.length < 2) parts.push(section("", h("p", { class: "center" }, t("alone")), invite()));
 

@@ -190,8 +190,7 @@ route("GET", "/groups/:id", async (c, id) => {
       return {
         id: p.id, playerId: p.player_id, created: p.created, inReview: i === 0, reviewAt: p.review_at,
         up: votes.filter((v) => v.up).length, down: votes.filter((v) => !v.up).length,
-        // Wie wat stemde, zie je pas als je zelf hebt gestemd. Zo beïnvloedt niemand elkaar.
-        votes: mine || p.player_id === me.id ? votes.map((v) => ({ playerId: v.player_id, up: !!v.up })) : null,
+        votes: votes.map((v) => ({ playerId: v.player_id, up: !!v.up })),
         myVote: mine ? !!mine.up : null, reports: reports.length, myReport: reports.includes(me.id),
         reporters: reports.includes(me.id) || p.player_id === me.id ? reports : null,
         penalty: R.penaltyFor(worth(word, p.created, group.zone)),
