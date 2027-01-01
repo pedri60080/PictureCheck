@@ -3,7 +3,7 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import { translate } from "../src/i18n.js";
 
-const LANGS = ["nl", "en", "de", "fr", "es"];
+const LANGS = ["nl", "en", "de", "fr", "es", "ro"];
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const slots = (text) => [...text.matchAll(/\{\{\w+\}\}/g)].map(String).sort().join() + text.split("**").length;
 const tables = {};
@@ -34,4 +34,8 @@ for (const [, line] of server.matchAll(/notify\((.*)\)\);/g))
 
 assert.equal(translate("en", "push.newWord", { word: "{{name}}" }), 'New topic: "{{name}}". Who will get it?', "een woord wordt nooit ingevuld");
 assert.equal(translate("constructor", "error.generic"), translate("nl", "error.generic"), "onbekende taal: Nederlands");
+const ro = (points) => translate("ro", "push.youWonGame", { points }).match(/cu (.*) Pinkies/)[1];
+assert.deepEqual([0, 1, 19, 20, 100, 101, 119, 120].map(ro), ["0", "1", "19", "20 de", "100 de", "101", "119", "120 de"], "Roemeens: de na een getal");
+const body = (path) => read(path).match(/const fill = [^]*?\n\}\);/)[0];
+assert.equal(body("../public/i18n.js"), body("../src/i18n.js"), "scherm en server vullen hetzelfde in");
 console.log("talen: ok");

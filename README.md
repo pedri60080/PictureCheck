@@ -52,7 +52,7 @@ Standaard kan een speler alleen een foto insturen via de camera in de app. Met d
 
 ## Talen
 
-Nederlands (standaard), Engels, Duits, Frans en Spaans. Elke speler kiest zelf met de vlag in de kopbalk; de keuze blijft op het toestel bewaard. Alleen teksten van de app worden vertaald, nooit onderwerpen, namen of reacties van spelers.
+Nederlands (standaard), Brits Engels, Duits, Frans, Spaans en Roemeens. Elke speler kiest zelf met de vlag in de kopbalk; de keuze blijft op het toestel bewaard. Alleen teksten van de app worden vertaald, nooit onderwerpen, namen of reacties van spelers.
 
 - `public/lang-<taal>.js`: schermteksten.
 - `src/lang/<taal>.js`: foutmeldingen en pushberichten. Een pushbericht komt in de taal van de ontvanger.
