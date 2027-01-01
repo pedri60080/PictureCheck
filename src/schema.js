@@ -35,9 +35,39 @@ const STATEMENTS = [
   `UPDATE players SET score = 0 WHERE score < 0`,
 ];
 
+// Eenmalige stap naar de regels met Pinkies: iedereen begint op 0 en oude woorden horen bij geen spel (game 0).
+const PINKIES = [
+  `ALTER TABLE groups ADD COLUMN zone TEXT NOT NULL DEFAULT 'Europe/Amsterdam'`,
+  `ALTER TABLE groups ADD COLUMN game INTEGER NOT NULL DEFAULT 1`,
+  `ALTER TABLE groups ADD COLUMN picker_open INTEGER NOT NULL DEFAULT 0`, // 1: gemeld dat iedereen mag kiezen
+  `ALTER TABLE groups ADD COLUMN champion_id TEXT`,
+  `ALTER TABLE groups ADD COLUMN champion_score INTEGER`,
+  `ALTER TABLE players ADD COLUMN wins INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE words ADD COLUMN game INTEGER NOT NULL DEFAULT 1`,
+  // Een ingetrokken stem blijft bewaard, want de wachttijd loopt door.
+  `ALTER TABLE refusals ADD COLUMN created INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE refusals ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0`,
+  // Meldingen die wachten tot de nachtrust voorbij is. Een nieuwe vervangt de vorige met dezelfde tag.
+  `CREATE TABLE outbox (player_id TEXT NOT NULL, tag TEXT NOT NULL, group_id TEXT NOT NULL, key TEXT NOT NULL,
+     params TEXT NOT NULL, PRIMARY KEY (player_id, tag))`,
+  `UPDATE players SET score = 0`,
+  `UPDATE words SET game = 0 WHERE status != 'open'`,
+  `UPDATE groups SET picker_open = 1`,
+  `INSERT INTO meta (key, value) VALUES ('rules', 'pinkies')`,
+];
+
+async function prepare(db) {
+  const batch = (statements) => db.batch(statements.map((s) => db.prepare(s)));
+  const done = () => db.prepare("SELECT 1 FROM meta WHERE key = 'rules'").first();
+  await batch(STATEMENTS);
+  if (await done()) return;
+  // Doen twee servers dit tegelijk, dan mislukt de tweede in zijn geheel.
+  await batch(PINKIES).catch(async (e) => { if (!(await done())) throw e; });
+}
+
 let ready;
 export function ensureSchema(db) {
-  ready ??= db.batch(STATEMENTS.map((s) => db.prepare(s))).catch((e) => {
+  ready ??= prepare(db).catch((e) => {
     ready = undefined;
     throw e;
   });
