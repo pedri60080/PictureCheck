@@ -222,5 +222,21 @@
   "account.deleted": "Je account is verwijderd.",
   "iphone.account": "Speel je al mee? Bewaar dan eerst je account met je e-mailadres, onderaan de startpagina.",
   "iphone.login": "Open PictureCheck vanaf je beginscherm, tik onderaan op **Inloggen** en gebruik hetzelfde e-mailadres. Je groepen en Pinkies staan er dan weer.",
-  "push.iosAccount": "Bewaar eerst je account, zet PictureCheck via Delen op je beginscherm en log daar in."
+  "push.iosAccount": "Bewaar eerst je account, zet PictureCheck via Delen op je beginscherm en log daar in.",
+  "admin.title": "Beheer",
+  "admin.users": "Gebruikers",
+  "admin.groups": "Groepen",
+  "admin.noAccount": "zonder account",
+  "admin.open": "open groep",
+  "admin.private": "besloten groep",
+  "admin.active": "laatst actief {{date}}",
+  "admin.players": "Spelers",
+  "admin.status.pending": "wacht op akkoord",
+  "admin.status.left": "weggegaan",
+  "admin.status.removed": "verwijderd",
+  "admin.photo.pending": "⏳ Wacht op stemmen",
+  "admin.photo.late": "Telde niet mee",
+  "admin.photo.gone": "Weggegooid",
+  "admin.none": "Nog geen onderwerpen.",
+  "admin.notice": "De beheerder van PictureCheck kan foto's en chats zien."
 }

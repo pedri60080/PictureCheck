@@ -39,6 +39,16 @@ export class AccountMenu {
       label: this.language.t('home.mine'),
       action: () => void this.router.navigateByUrl('/'),
     },
+    ...(this.session.account().admin
+      ? [
+          {
+            id: 'admin',
+            icon: 'admin' as const,
+            label: this.language.t('admin.title'),
+            action: () => void this.router.navigateByUrl('/admin'),
+          },
+        ]
+      : []),
     {
       id: 'name',
       icon: 'badge',

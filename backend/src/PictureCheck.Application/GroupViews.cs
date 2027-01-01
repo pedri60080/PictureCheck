@@ -22,7 +22,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
     public async Task<object> MeAsync()
     {
         Account? account = await accounts.CurrentAsync();
-        return new { account?.Email, Name = await names.OfAsync(await accounts.IdentityAsync()) };
+        return new { account?.Email, Name = await names.OfAsync(await accounts.IdentityAsync()), Admin = await accounts.IsAdminAsync() };
     }
 
     public async Task<object> MineAsync()

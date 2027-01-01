@@ -82,7 +82,7 @@ try {
   const both = await Promise.all([1, 2].map(() => verify(phone, "anna@example.com", ` ${code.slice(0, 3)} ${code.slice(3)}`)));
   assert.deepEqual(both.map((r) => r.status).sort()[0], 200);
   assert.equal(both.filter((r) => r.status === 200).length, 1, "een code werkt een keer");
-  assert.deepEqual((await call(phone, "GET", "/me")).body, { email: "anna@example.com", name: "Anna" });
+  assert.deepEqual((await call(phone, "GET", "/me")).body, { email: "anna@example.com", name: "Anna", admin: false });
   assert.equal((await ask(phone, "anna@example.com")).status, 409);
   const mine = (await call(phone, "GET", g)).body;
   assert.deepEqual([mine.me.isHost, mine.me.email, mine.players.length], [true, "anna@example.com", 2], "zelfde speler na het inloggen");

@@ -130,8 +130,7 @@ public static class Endpoints
             await groups.RefuseWordAsync(id, wordId, (await request.JsonAsync<RefuseBody>()).Refuse == true);
             return Done;
         });
-        group.MapGet("/chat", (string id, string? words, GroupViews views) =>
-            views.ChatAsync(id, int.TryParse(words, out int size) && size != 0 ? Math.Clamp(size, 1, 500) : 20));
+        group.MapGet("/chat", (string id, string? words, GroupViews views) => views.ChatAsync(id, Size(words)));
         group.MapGet($"/words/{Id("wordId")}/comments", (string id, string wordId, GroupViews views) => views.CommentsAsync(id, wordId));
         group.MapPost($"/words/{Id("wordId")}/comments", async (string id, string wordId, HttpRequest request, Groups groups) =>
             Results.Json(new { id = await groups.CommentAsync(id, wordId, (await request.JsonAsync<CommentBody>()).Text) }, statusCode: 201));
@@ -172,8 +171,13 @@ public static class Endpoints
             return Done;
         });
 
+        api.MapGet("/admin", (AdminViews views) => views.OverviewAsync());
+        api.MapGet($"/admin/groups/{Id("id")}", (string id, string? words, AdminViews views) => views.GroupAsync(id, Size(words)));
+
         api.Map("/{**rest}", IResult () => throw new GameException(404, "notFound"));
     }
+
+    private static int Size(string? words) => int.TryParse(words, out int size) && size != 0 ? Math.Clamp(size, 1, 500) : 20;
 
     private static string Id(string name) => $"{{{name}:regex(^[0-9a-f-]{{{{36}}}}$)}}";
 }

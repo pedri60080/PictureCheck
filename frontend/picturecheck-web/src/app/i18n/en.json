@@ -222,5 +222,21 @@
   "account.deleted": "Your account has been deleted.",
   "iphone.account": "Already playing? First save your account with your email address, at the bottom of the home page.",
   "iphone.login": "Open PictureCheck from your home screen, tap **Log in** at the bottom and use the same email address. Your groups and Pinkies will be back.",
-  "push.iosAccount": "First save your account, add PictureCheck to your home screen via Share and log in there."
+  "push.iosAccount": "First save your account, add PictureCheck to your home screen via Share and log in there.",
+  "admin.title": "Admin",
+  "admin.users": "Users",
+  "admin.groups": "Groups",
+  "admin.noAccount": "no account",
+  "admin.open": "open group",
+  "admin.private": "private group",
+  "admin.active": "last active {{date}}",
+  "admin.players": "Players",
+  "admin.status.pending": "awaiting approval",
+  "admin.status.left": "left",
+  "admin.status.removed": "removed",
+  "admin.photo.pending": "⏳ Awaiting votes",
+  "admin.photo.late": "Did not count",
+  "admin.photo.gone": "Discarded",
+  "admin.none": "No topics yet.",
+  "admin.notice": "The PictureCheck administrator can see photos and chats."
 }

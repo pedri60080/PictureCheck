@@ -297,8 +297,8 @@ public sealed class Groups(
 
     public async Task<byte[]> ReadPhotoAsync(string id, string photoId)
     {
-        (Player me, _) = await MemberAsync(id);
-        bool visible = await db.Photos.AnyAsync(p => p.Id == photoId && p.GroupId == id && (p.Status != PhotoStatus.Held || p.PlayerId == me.Id));
+        string? me = await accounts.IsAdminAsync() ? null : (await MemberAsync(id)).Me.Id;
+        bool visible = await db.Photos.AnyAsync(p => p.Id == photoId && p.GroupId == id && (p.Status != PhotoStatus.Held || p.PlayerId == me));
         return (visible ? await photos.ReadAsync(photoId) : null) ?? throw new GameException(404, "photoGone");
     }
 

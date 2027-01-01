@@ -33,6 +33,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpClient(WebPush.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15))
     .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
 builder.Services.AddSingleton<IPhotoStore>(new PhotoFiles(Path.Combine(data, "photos")));
+builder.Services.AddSingleton<IAdminList>(new AdminFile(Path.Combine(data, "admin.txt")));
 builder.Services.AddSingleton<IPushSender, WebPush>();
 builder.Services.AddSingleton<IMailSender>(new SmtpMail(SmtpOptions.Parse(
     config["SMTP_HOST"], config["SMTP_PORT"], config["SMTP_USER"], config["SMTP_PASS"], config["MAIL_FROM"], config["SMTP_TLS"])));

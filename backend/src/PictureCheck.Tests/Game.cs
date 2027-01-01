@@ -43,6 +43,19 @@ public sealed class Game : IDisposable
 
     public string Zone { get; set; } = PlayClock.DefaultZone;
 
+    /// <summary>Rechtstreeks op het eigen netwerk in plaats van via Cloudflare.</summary>
+    public bool AtHome { get; set; }
+
+    public void SetAdmins(string text) => File.WriteAllText(Path.Combine(folder, "admin.txt"), text);
+
+    /// <summary>Logt dit toestel in, zonder de mail met de code.</summary>
+    public Task LoginAsync(string token, string email) => UseAsync<GameDb>(async db =>
+    {
+        string id = Guid.NewGuid().ToString();
+        await db.TryInsertAsync(new Account { Id = id, Email = email, Created = Now });
+        await db.TryInsertAsync(new Session { TokenHash = Input.Hash(token), AccountId = id, Created = Now });
+    });
+
     public List<string> Pushed => push.Sent;
 
     public long Now => clock.Now;
@@ -59,7 +72,11 @@ public sealed class Game : IDisposable
         using HttpRequestMessage request = new(method, $"/api{path}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Add("x-zone", Zone);
-        request.Headers.Add("cf-connecting-ip", $"10.0.0.{++ip % 250}");
+        if (!AtHome)
+        {
+            request.Headers.Add("cf-connecting-ip", $"10.0.0.{++ip % 250}");
+        }
+
         request.Content = data switch { null => null, byte[] bytes => new ByteArrayContent(bytes), _ => new StringContent(JsonSerializer.Serialize(data), Encoding.UTF8) };
         using HttpResponseMessage response = await http.SendAsync(request);
         await server.Services.GetRequiredService<BackgroundJobs>().WhenIdleAsync();
@@ -99,6 +116,8 @@ public sealed class Game : IDisposable
     /// <summary>De functies lezen als: de speler doet iets.</summary>
     public sealed class TestGroup(Game game, string id, string host, Dictionary<string, string> tokens)
     {
+        public string Id => id;
+
         public async Task<JsonNode> SeeAsync(string? name = null) => (await game.CallAsync(tokens[name ?? host], HttpMethod.Get, $"/groups/{id}")).Body;
 
         public async Task<(int Status, JsonNode Body)> PostAsync(string name, string path, object? data = null) =>

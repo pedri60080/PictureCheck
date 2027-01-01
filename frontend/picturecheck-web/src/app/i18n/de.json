@@ -222,5 +222,21 @@
   "account.deleted": "Dein Konto wurde gelöscht.",
   "iphone.account": "Spielst du schon mit? Dann sichere zuerst dein Konto mit deiner E-Mail-Adresse, unten auf der Startseite.",
   "iphone.login": "Öffne PictureCheck vom Home-Bildschirm, tippe unten auf **Anmelden** und nimm dieselbe E-Mail-Adresse. Deine Gruppen und Pinkies sind dann wieder da.",
-  "push.iosAccount": "Sichere zuerst dein Konto, füge PictureCheck über Teilen zum Home-Bildschirm hinzu und melde dich dort an."
+  "push.iosAccount": "Sichere zuerst dein Konto, füge PictureCheck über Teilen zum Home-Bildschirm hinzu und melde dich dort an.",
+  "admin.title": "Verwaltung",
+  "admin.users": "Nutzer",
+  "admin.groups": "Gruppen",
+  "admin.noAccount": "ohne Konto",
+  "admin.open": "offene Gruppe",
+  "admin.private": "private Gruppe",
+  "admin.active": "zuletzt aktiv {{date}}",
+  "admin.players": "Spieler",
+  "admin.status.pending": "wartet auf Zustimmung",
+  "admin.status.left": "gegangen",
+  "admin.status.removed": "entfernt",
+  "admin.photo.pending": "⏳ Wartet auf Stimmen",
+  "admin.photo.late": "Zählte nicht",
+  "admin.photo.gone": "Verworfen",
+  "admin.none": "Noch keine Themen.",
+  "admin.notice": "Der Administrator von PictureCheck kann Fotos und Chats sehen."
 }

@@ -62,6 +62,7 @@ function loadTurnstile(): Promise<Turnstile> {
       <div #check></div>
       <button class="big" [disabled]="action.busy()">{{ language.t('newGroup.create') }}</button>
     </form>
+    <p class="muted">{{ language.t('admin.notice') }}</p>
   `,
 })
 export class NewGroup {
