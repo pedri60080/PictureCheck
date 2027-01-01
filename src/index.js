@@ -55,7 +55,10 @@ route("GET", "/public", async (c) => {
 
 route("GET", "/mine", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT g.id, g.name, p.status FROM players p JOIN groups g ON g.id = p.group_id
+    // Het woord is alleen voor leden, niet voor wie nog op akkoord wacht.
+    `SELECT g.id, g.name, p.status,
+       (SELECT w.word FROM words w WHERE w.group_id = g.id AND w.status = 'open' AND p.status = 'active' ORDER BY w.created DESC LIMIT 1) AS word
+     FROM players p JOIN groups g ON g.id = p.group_id
      WHERE p.token_hash = ? AND p.status != 'removed' ORDER BY g.active DESC`).bind(await tokenHash(c.request)).all();
   return json(results);
 });

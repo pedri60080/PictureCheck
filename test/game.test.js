@@ -62,7 +62,15 @@ try {
     assert.equal((await call(anna, "POST", `${url}/players/${r.id}`, { action: "accept" })).status, 200);
 
   assert.equal((await call(bob, "POST", `${url}/words`, { word: "eend" })).status, 403);
+  assert.equal((await call(bob, "GET", "/mine")).body[0].word, null);
   assert.equal((await call(anna, "POST", `${url}/words`, { word: "zwaan" })).status, 201);
+  assert.equal((await call(bob, "GET", "/mine")).body[0].word, "zwaan", "huidig woord op de voorpagina");
+  const eva = randomUUID();
+  await call(eva, "POST", `${url}/join`, { player: "Eva" });
+  const [waiting] = (await call(eva, "GET", "/mine")).body;
+  assert.deepEqual([waiting.status, waiting.word], ["pending", null], "woord niet zichtbaar zonder akkoord");
+  const [request] = (await call(anna, "GET", url)).body.requests;
+  await call(anna, "POST", `${url}/players/${request.id}`, { action: "remove" });
   assert.equal((await call(anna, "POST", `${url}/photos`, jpeg)).status, 403, "eigen woord");
   assert.equal((await call(bob, "POST", `${url}/photos`, new Uint8Array([1, 2, 3]))).status, 400);
   const first = (await call(bob, "POST", `${url}/photos`, jpeg)).body.id;
