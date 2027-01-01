@@ -71,3 +71,7 @@ body:has(nav) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
 .row.me .name { font-weight:700; }
 .score { font-size:20px; }
 .spacer { width:38px; } /* houdt de scores recht onder elkaar */
+.past { justify-content:flex-start; align-items:flex-start; gap:12px; padding:12px 0; }
+.past > div { flex:1; min-width:0; overflow-wrap:anywhere; }
+.past p { margin:2px 0 8px; }
+.thumb.none { display:grid; place-items:center; background:var(--bg); font-size:30px; }

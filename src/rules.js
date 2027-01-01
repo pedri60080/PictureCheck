@@ -45,6 +45,10 @@ export const MIN_PENALTY = 10;
 export const MAX_PENALTY = 25;
 export const penaltyFor = (points) => Math.min(MAX_PENALTY, Math.max(MIN_PENALTY, points));
 
+// Wie het woord koos, deelt mee als iemand het haalt. Was het te moeilijk, dan kost het punten.
+export const bonusFor = (points) => Math.round(points / 2);
+export const TOO_HARD_PENALTY = 10;
+
 // voters = aantal actieve spelers behalve de fotograaf
 export function verdict(up, down, voters, age) {
   const needed = Math.max(1, Math.min(2, voters));

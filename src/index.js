@@ -149,7 +149,8 @@ route("GET", "/groups/:id", async (c, id) => {
     }));
   }
   const history = (await db.prepare(
-    `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points,
+    `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points, w.chosen_by AS chosenBy,
+       (SELECT points FROM chooser_points WHERE word_id = w.id) AS chooserPoints,
        (SELECT id FROM photos WHERE word_id = w.id AND status = CASE w.status WHEN 'fake' THEN 'fake' ELSE 'approved' END
         ORDER BY created DESC LIMIT 1) AS photoId,
        (SELECT COUNT(*) FROM comments WHERE word_id = w.id) AS comments
@@ -171,7 +172,7 @@ route("GET", "/groups/:id", async (c, id) => {
     me: { id: me.id, isHost, push: !!me.push },
     canChoose: !open && (group.picker_id === me.id || (isHost && now - group.picker_since >= R.PICK_TIMEOUT)),
     word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
-      points: R.pointsFor(now - word.created), next: next && { at: word.created + next.after, points: next.points },
+      points: R.pointsFor(now - word.created), bonus: R.bonusFor(R.pointsFor(now - word.created)), tooHard: R.TOO_HARD_PENALTY, next: next && { at: word.created + next.after, points: next.points },
       held: held?.id ?? null, // alleen de maker weet dat hij pokert
       canSubmit: word.chosen_by !== me.id && now < word.expires && !held && !photos.some((p) => p.playerId === me.id) } : null,
     players: players.filter((p) => p.status === "active"),

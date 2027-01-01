@@ -271,7 +271,7 @@ function render(id, data) {
         : h("p", { class: "muted center" }, "De tijd is om, de foto's worden nog beoordeeld"),
       word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
-      word.chosenBy === me.id && h("p", { class: "muted center" }, "Jouw woord: de anderen zijn aan zet.")));
+      word.chosenBy === me.id && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`)));
     if (word.held) parts.push(section("🃏 Je pokert",
       image(id, word.held, "photo"),
       h("p", { class: "muted" }, "Alleen jij ziet deze foto. Later insturen levert meer punten op, maar wint een ander eerder of is de tijd om, dan krijg je niets."),
@@ -333,15 +333,17 @@ function render(id, data) {
       me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
     installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm"));
 
-  if (history.length) ranking.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row" },
-    h("span", {}, w.word, h("br"), h("span", { class: "muted" }, outcome(w))),
-    h("div", { class: "actions" },
-      w.photoId && w.status === "won" && w.winnerId !== me.id && reportButton(w.photoId, nameOf(w.winnerId), w, true),
-      h("button", { class: "small plain", "aria-label": `Reacties op ${w.word}: ${w.comments}`, "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
-        if (!openThreads.delete(w.id)) openThreads.add(w.id);
-        render(id, data);
-      } }, `💬 ${w.comments}`),
-      w.photoId && image(id, w.photoId, "thumb"))),
+  if (history.length) ranking.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row past" },
+    w.photoId ? image(id, w.photoId, "thumb") : h("span", { class: "thumb none", "aria-hidden": "true" }, "🤷"),
+    h("div", {},
+      h("strong", {}, w.word),
+      h("p", { class: "muted" }, outcome(w), w.chooserPoints && [h("br"), `Gekozen door ${nameOf(w.chosenBy)} ${w.chooserPoints > 0 ? "+" : ""}${w.chooserPoints}`]),
+      h("div", { class: "actions" },
+        w.photoId && w.status === "won" && w.winnerId !== me.id && reportButton(w.photoId, nameOf(w.winnerId), w, true),
+        h("button", { class: "small plain", "aria-label": `Reacties op ${w.word}: ${w.comments}`, "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
+          if (!openThreads.delete(w.id)) openThreads.add(w.id);
+          render(id, data);
+        } }, `💬 ${w.comments}`)))),
     openThreads.has(w.id) && thread(w.id)]).flat()));
 
   ranking.push(settings);

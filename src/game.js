@@ -1,5 +1,5 @@
 // Het spelverloop: beoordelen, punten toekennen en woorden laten vervallen.
-import { penaltyFor, pointsFor, reportsNeeded, verdict } from "./rules.js";
+import { bonusFor, penaltyFor, pointsFor, reportsNeeded, TOO_HARD_PENALTY, verdict } from "./rules.js";
 import { notify } from "./notify.js";
 
 export const currentWord = (db, groupId) =>
@@ -21,7 +21,15 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
 
     if (!photo) {
       if (now < word.expires) return;
+      // Straf voor de kiezer, maar niet als er niemand was om het woord te raden.
+      const tooHard = `EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'open')
+        AND NOT EXISTS (SELECT 1 FROM photos WHERE word_id = ?1 AND status = 'pending')
+        AND EXISTS (SELECT 1 FROM players WHERE group_id = ?2 AND status = 'active' AND id != ?3)`;
       const res = await db.batch([
+        db.prepare(`UPDATE players SET score = MAX(0, score - ?4) WHERE id = ?3 AND ${tooHard}`)
+          .bind(word.id, groupId, word.chosen_by, TOO_HARD_PENALTY),
+        db.prepare(`INSERT OR IGNORE INTO chooser_points SELECT ?1, ?4 WHERE ${tooHard}`)
+          .bind(word.id, groupId, word.chosen_by, -TOO_HARD_PENALTY),
         db.prepare(`UPDATE groups SET picker_id = host_id, picker_since = ?1 WHERE id = ?2
                     AND EXISTS (SELECT 1 FROM words WHERE id = ?3 AND status = 'open')`).bind(now, groupId, word.id),
         db.prepare(`UPDATE words SET status = 'expired' WHERE id = ?1 AND status = 'open'
@@ -30,8 +38,12 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
         db.prepare(`UPDATE photos SET status = 'late' WHERE word_id = ?1 AND status = 'held'
                     AND EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'expired')`).bind(word.id),
       ]);
-      if (res[1].meta.changes)
-        ctx.waitUntil(notify(env, group, { only: [group.host_id] }, `"${word.word}" is vervallen. Kies een nieuw woord.`));
+      if (res[3].meta.changes) {
+        const penalty = res[1].meta.changes ? `Niemand haalde je woord "${word.word}": ${TOO_HARD_PENALTY} strafpunten.` : "";
+        const own = word.chosen_by === group.host_id;
+        ctx.waitUntil(notify(env, group, { only: [group.host_id] }, `${own && penalty || `"${word.word}" is vervallen.`} Kies een nieuw woord.`));
+        if (penalty && !own) ctx.waitUntil(notify(env, group, { only: [word.chosen_by] }, penalty));
+      }
       return;
     }
 
@@ -61,10 +73,15 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
     }
 
     const points = pointsFor(photo.created - word.created);
+    const bonus = bonusFor(points);
     const stillPending = "EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND status = 'pending')";
     const res = await db.batch([
       db.prepare(`UPDATE players SET score = score + ?2 WHERE id = ?3 AND ${stillPending}`)
         .bind(photo.id, points, photo.player_id),
+      db.prepare(`UPDATE players SET score = score + ?2 WHERE id = ?3 AND ${stillPending}`)
+        .bind(photo.id, bonus, word.chosen_by),
+      db.prepare(`INSERT OR IGNORE INTO chooser_points SELECT ?2, ?3 WHERE ${stillPending}`)
+        .bind(photo.id, word.id, bonus),
       db.prepare(`UPDATE words SET status = 'won', winner_id = ?2, points = ?3 WHERE id = ?4 AND ${stillPending}`)
         .bind(photo.id, photo.player_id, points, word.id),
       db.prepare(`UPDATE groups SET picker_id = ?2, picker_since = ?3 WHERE id = ?4 AND ${stillPending}`)
@@ -72,9 +89,10 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
       db.prepare("UPDATE photos SET status = 'approved' WHERE id = ? AND status = 'pending'").bind(photo.id),
       db.prepare("UPDATE photos SET status = 'late' WHERE word_id = ? AND status IN ('pending', 'held')").bind(word.id),
     ]);
-    if (res[3].meta.changes) {
+    if (res[5].meta.changes) {
       const winner = await db.prepare("SELECT name FROM players WHERE id = ?").bind(photo.player_id).first();
-      ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, `${winner.name} wint "${word.word}" (+${points}).`));
+      ctx.waitUntil(notify(env, group, { except: [photo.player_id, word.chosen_by] }, `${winner.name} wint "${word.word}" (+${points}).`));
+      ctx.waitUntil(notify(env, group, { only: [word.chosen_by] }, `${winner.name} wint jouw woord "${word.word}". Jij krijgt +${bonus}.`));
       ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Gewonnen! +${points} punten. Kies het volgende woord.`));
     }
     return;
@@ -95,12 +113,19 @@ export async function judgeReports(env, ctx, group, photo) {
   const won = photo.status === "approved";
   const penalty = penaltyFor(won ? word.points : pointsFor(photo.created - word.created));
   const minus = penalty + (won ? word.points : 0);
+  // Het woord is dan toch niet gehaald, dus ook de kiezer levert de punten weer in.
+  const bonus = won && await db.prepare("SELECT points FROM chooser_points WHERE word_id = ?").bind(word.id).first();
   const unchanged = "EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND status = ?2)";
   const res = await db.batch([
     db.prepare(`UPDATE players SET score = MAX(0, score - ?3) WHERE id = ?4 AND ${unchanged}`)
       .bind(photo.id, photo.status, minus, photo.player_id),
     ...(won ? [db.prepare(`UPDATE words SET status = 'fake', points = ?3 WHERE id = ?4 AND ${unchanged}`)
       .bind(photo.id, photo.status, -penalty, word.id)] : []),
+    ...(bonus ? [
+      db.prepare(`UPDATE players SET score = MAX(0, score - ?3) WHERE id = ?4 AND ${unchanged}`)
+        .bind(photo.id, photo.status, bonus.points, word.chosen_by),
+      db.prepare(`DELETE FROM chooser_points WHERE word_id = ?3 AND ${unchanged}`).bind(photo.id, photo.status, word.id),
+    ] : []),
     db.prepare("UPDATE photos SET status = 'fake' WHERE id = ?1 AND status = ?2").bind(photo.id, photo.status),
   ]);
   if (!res.at(-1).meta.changes) return;
