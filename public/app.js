@@ -66,10 +66,24 @@ const duration = (ms) => {
   return m >= 60 ? `${Math.floor(m / 60)} u ${m % 60} min` : `${m} min`;
 };
 const when = (ms) => new Date(ms).toLocaleString("nl-NL", { weekday: "short", hour: "2-digit", minute: "2-digit" });
-async function share(url, title) {
+// Het deelmenu van de telefoon bestaat alleen via https. Anders: link tonen en meteen kopiëren.
+async function share(url, title, whatsapp = false) {
   if (navigator.share) return navigator.share({ title, url }).catch(() => {});
-  await navigator.clipboard.writeText(url);
-  toast("Link gekopieerd.");
+  const link = h("input", { type: "text", readonly: true, value: url, "aria-label": "Link", onclick: () => link.select() });
+  const status = h("p", { class: "muted", role: "status" });
+  const copy = () => {
+    link.focus();
+    link.setSelectionRange(0, url.length);
+    // execCommand is verouderd, maar werkt als enige ook via http.
+    status.textContent = document.execCommand("copy") ? "Link gekopieerd. Plak hem in een bericht." : "Houd de link ingedrukt om hem te kopiëren.";
+  };
+  const dialog = h("dialog", { onclose: () => dialog.remove() }, h("h2", {}, title), link, status,
+    h("button", { class: "big", onclick: copy }, "Kopieer link"),
+    whatsapp && h("a", { class: "button", href: `https://wa.me/?text=${encodeURIComponent(`${title}: ${url}`)}`, target: "_blank", rel: "noopener" }, "Stuur via WhatsApp"),
+    h("button", { class: "big plain", onclick: () => dialog.close() }, "Sluiten"));
+  document.body.append(dialog);
+  dialog.showModal();
+  copy();
 }
 
 // ---------- start ----------
@@ -248,7 +262,7 @@ function render(id, data) {
       } }, "✕"))))));
 
   parts.push(section("",
-    h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, `Speel mee met ${group.name}`)) }, "Nodig anderen uit"),
+    h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, `Speel mee met ${group.name}`, true)) }, "Nodig anderen uit"),
     !group.isPublic && h("p", { class: "muted" }, "Besloten groep: iedereen met de link kan meedoen."),
     h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
       me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
