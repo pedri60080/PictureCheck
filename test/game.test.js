@@ -81,6 +81,7 @@ try {
   const done = (await call(cas, "GET", url)).body;
   assert.deepEqual(done.players.map((p) => [p.name, p.score]), [["Anna", 1], ["Cas", 1], ["Bob", 0]], "de kiezer deelt mee");
   assert.equal(done.history[0].chooserPoints, 1);
+  assert.deepEqual(done.attempts.map((a) => [a.id, a.status]), [[second, "approved"], [first, "rejected"]], "ook na de ronde te zien");
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
@@ -120,12 +121,14 @@ try {
   await report(cas, fake);
   assert.equal(await score("Bob"), 0);
   const left = (await state2()).photos;
+  assert.deepEqual((await state2()).attempts.map((a) => [a.id, a.status]), [[fake, "fake"]], "fake blijft staan");
   assert.deepEqual(left.map((p) => [p.id, p.inReview]), [[real, true]]);
 
   // Pokeren: Bob bewaart een foto. Niemand anders ziet die, en insturen telt pas op dat moment.
   const held = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
   assert.equal((await call(bob, "POST", `${url}/photos`, jpeg)).status, 409, "al een bewaarde foto");
   assert.ok(!JSON.stringify(await state2()).includes(held), "anderen zien niet dat Bob pokert");
+  assert.ok(!JSON.stringify((await state2()).attempts).includes(real), "nog niet beoordeeld");
   assert.equal((await call(anna, "GET", `${url}/photos/${held}`)).status, 404);
   const bobs = (await call(bob, "GET", url)).body;
   assert.deepEqual([bobs.word.held, bobs.word.canSubmit, bobs.photos.length], [held, false, 1]);
