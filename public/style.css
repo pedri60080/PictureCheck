@@ -128,3 +128,7 @@ button.danger { color:#d0264f; }
 .stage img { max-width:100vw; max-height:calc(100dvh - 60px - env(safe-area-inset-top)); user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 .ticking { font-variant-numeric:tabular-nums; }
 .now { max-width:55%; text-align:right; overflow-wrap:anywhere; }
+.guide { margin:0 0 12px; padding-left:22px; }
+.guide li { margin-bottom:10px; }
+.guide li::marker { color:var(--accent); font-weight:700; }
+.guide button { margin-top:8px; }
