@@ -31,6 +31,16 @@ export const nightUntil = (at, zone) => {
   const now = phase(at, zone);
   return now.night ? now.until : null;
 };
+// Alle nachten tussen twee momenten, als [begin, einde].
+export function nightsBetween(from, to, zone) {
+  const nights = [];
+  while (from < to) {
+    const { night, until } = phase(from, zone);
+    if (night) nights.push([from, until]);
+    from = until;
+  }
+  return nights;
+}
 // Hoeveel speeltijd er tussen twee momenten zit. Meer dan `enough` hoeft niet geteld te worden.
 export function playTime(from, to, zone, enough = Infinity) {
   let sum = 0;

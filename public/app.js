@@ -28,7 +28,7 @@ addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installProm
 async function api(path, { method = "GET", json, photo } = {}) {
   const res = await fetch(`/api${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, "x-lang": lang(), ...(json && { "content-type": "application/json" }), ...(photo && { "content-type": "image/jpeg" }) },
+    headers: { authorization: `Bearer ${token}`, "x-lang": lang(), "x-zone": Intl.DateTimeFormat().resolvedOptions().timeZone, ...(json && { "content-type": "application/json" }), ...(photo && { "content-type": "image/jpeg" }) },
     body: json ? JSON.stringify(json) : photo,
   });
   const data = await res.json().catch(() => ({}));
@@ -195,11 +195,13 @@ async function home() {
       h("h2", {}, t("home.hold")),
       h("p", {}, t("home.holdText")),
       h("div", { class: "bars", role: "img", "aria-label": t("home.bars") },
-        [["a", 1, t("home.now")], ["b", 20, t("home.hours", { n: 6 })], ["c", 33, t("home.hours", { n: 12 })], ["d", 50, t("home.hours", { n: 20 })]].map(([size, points, label]) =>
+        [["a", 1, t("home.now")], ["b", 20, t("home.hours", { n: 4 })], ["c", 33, t("home.hours", { n: 8 })], ["d", 50, t("home.hours", { n: 13 })]].map(([size, points, label]) =>
           h("div", {}, h("strong", {}, `${points}`), h("span", { class: `bar ${size}` }), h("span", { class: "muted" }, label))))),
     h("div", { class: "facts" },
       section(t("home.smart"), h("p", {}, t("home.smartText"))),
-      section(t("home.cheat"), h("p", {}, t("home.cheatText")))),
+      section(t("home.cheat"), h("p", {}, t("home.cheatText"))),
+      section(t("home.goal"), h("p", {}, t("home.goalText"))),
+      section(t("home.night"), h("p", {}, t("home.nightText")))),
     reveal(t("home.start"), "", newGroup),
     others.length > 0 && section(t("home.open"), others.map((g) => h("div", { class: "row" },
       h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, tn("home.players", g.players))))),
@@ -367,14 +369,20 @@ function render(id, data) {
       h("button", { class: "small", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "accept" } }) }, t("requests.accept")),
       h("button", { class: "small plain", onclick: () => act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } }) }, t("requests.refuse")))))));
 
+  if (data.night) parts.push(h("p", { class: "muted night" }, t("word.night", { time: when(data.night) })));
+  if (data.champion) parts.push(h("section", { class: "champion" }, h("h2", {}, t("champion.title", { name: data.champion.name })),
+    h("p", { class: "muted" }, t("champion.text", { points: data.champion.points }))));
+
   clearInterval(ticker);
   if (word) {
     const left = word.expires - data.now;
     const timeLeft = h("strong"), nextUp = h("span", { class: "ticking" });
     const tick = () => {
       const now = data.now + Date.now() - data.received; // de klok van de server telt
-      timeLeft.textContent = duration(word.expires - now);
-      if (word.next) nextUp.textContent = countdown(word.next.at - now);
+      // Speeltijd tot een moment: 's nachts staat de klok stil.
+      const until = (at) => at - now - word.nights.reduce((sum, [from, to]) => sum + Math.max(0, Math.min(to, at) - Math.max(from, now)), 0);
+      timeLeft.textContent = duration(until(word.expires));
+      if (word.next) nextUp.textContent = countdown(until(word.next.at));
       if (now < Math.min(word.expires, word.next?.at ?? Infinity)) return;
       clearInterval(ticker);
       refresh().catch(() => {}); // de nieuwe punten ophalen
@@ -392,15 +400,18 @@ function render(id, data) {
       left > 0 && judging ? (word.canSubmit || word.held) && h("p", { class: "muted center" }, t("word.canStill", { points: tn("points", word.points) }), timeLeft)
         : left > 0 ? [h("div", { class: "stats" },
         h("p", {}, h("strong", {}, `${word.points}`), tn("word.worth", word.points)),
-        h("p", {}, timeLeft, t("word.left"))),
+        h("p", {}, timeLeft, t("word.left", { time: when(word.expires) }))),
         h("p", { class: "muted center" }, word.next ? [t("word.next", { n: word.next.points }), nextUp] : t("word.max"))]
         : h("p", { class: "muted center" }, t("word.over")),
       word.canSubmit && h("button", { class: `big ${judging ? "plain" : ""}`, onclick: () => openCamera(word.word, sendPhoto) }, t("word.shoot")),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, t("word.pick"))],
+      word.canSubmit && (!judging || word.attemptsLeft < 3) && h("p", { class: "muted center" }, tn("word.attempts", word.attemptsLeft, { penalty: word.rejectedPenalty })),
+      left > 0 && word.chosenBy !== me.id && (word.attemptsLeft === 0 ? h("p", { class: "muted center" }, t("word.noAttempts"))
+        : word.blocked && h("p", { class: "muted center" }, t("word.blocked", { time: when(word.blocked) }))),
       word.chosenBy === me.id && !judging && h("p", { class: "muted center" }, t("word.yours", { points: tn("points", word.bonus), penalty: word.tooHard })),
       (word.canRefuse || (word.refusers && word.refusals > 0)) && h("div", { class: "center refuse" }, h("button", { class: `small ${word.myRefusal ? "on" : "plain"}`, "aria-pressed": String(word.myRefusal), onclick: () => {
         if (word.refusers) return toggleVotes(word.id); // al gestemd, of je eigen woord
-        if (!confirm(`${tn("word.refuseConfirm", word.refusalsNeeded, { word: word.word })}${word.held ? ` ${t("word.refuseHeld")}` : ""}`)) return;
+        if (!confirm(`${tn("word.refuseConfirm", word.refusalsNeeded, { word: word.word, name: nameOf(word.chosenBy) })}${word.held ? ` ${t("word.refuseHeld")}` : ""}`)) return;
         openVotes.add(word.id);
         refuse(true);
       } }, t("word.refuse", { n: word.refusals, needed: word.refusalsNeeded })),
@@ -408,7 +419,7 @@ function render(id, data) {
     if (word.held) parts.push(section(t("held.title"),
       image(id, word.held, "photo", t("held.caption", { word: word.word })),
       h("p", { class: "muted" }, t("held.info")),
-      left > 0 && h("button", { class: "big", onclick: () => act(`/photos/${word.held}/submit`, { method: "POST" }) }, t("held.submit")),
+      left > 0 && !word.blocked && h("button", { class: "big", onclick: () => act(`/photos/${word.held}/submit`, { method: "POST" }) }, t("held.submit")),
       h("button", { class: "big plain", onclick: () => {
         if (confirm(t("held.discardConfirm"))) act(`/photos/${word.held}`, { method: "DELETE" });
       } }, t("held.discard"))));
@@ -420,8 +431,10 @@ function render(id, data) {
       shown = "";
       await refresh();
     };
-    parts.push(section(data.refused ? t("word.race") : t("word.choose"),
-      data.refused && h("p", {}, t("word.raceText", { word: data.refused })),
+    const race = data.race && { refused: () => t("word.raceText", { word: data.race.word }), expired: () => t("word.raceExpired", { word: data.race.word }),
+      late: () => t("word.raceLate", { name: nameOf(group.pickerId) }) }[data.race.why]();
+    parts.push(section(race ? t("word.race") : t("word.choose"),
+      h("p", {}, race || (data.anyoneAt ? t("word.chooseBefore", { time: when(data.anyoneAt) }) : t("word.chooseLate"))),
       form(t("word.start"), async () => {
         try {
           await api(`/groups/${id}/words`, { method: "POST", json: { word: input.value } });
@@ -432,7 +445,8 @@ function render(id, data) {
         await done();
       }, input)));
   } else {
-    parts.push(section("", h("p", { class: "center" }, t("word.waiting", { name: nameOf(group.pickerId) }))));
+    parts.push(section("", h("p", { class: "center" }, t("word.waiting", { name: nameOf(group.pickerId) })),
+      h("p", { class: "muted center" }, t("word.waitingUntil", { time: when(data.anyoneAt) }))));
   }
 
   for (const p of photos) {
@@ -474,9 +488,10 @@ function render(id, data) {
     const place = players.filter((other) => other.score > p.score).length;
     return (p.score > 0 && ["🥇", "🥈", "🥉"][place]) || `${place + 1}`;
   };
-  ranking.push(section(t("ranking.title"), players.map((p) => h("div", { class: `row ${p.id === me.id ? "me" : ""}` },
+  ranking.push(section(t("ranking.title"), h("p", { class: "muted" }, t("ranking.goal", { goal: data.goal })), players.map((p) => h("div", { class: `row ${p.id === me.id ? "me" : ""}` },
     h("span", { class: "rank" }, rank(p)),
-    h("span", { class: "name" }, `${p.name}${p.id === group.hostId ? " ★" : ""}${p.id === me.id ? ` ${t("ranking.you")}` : ""}`),
+    h("span", { class: "name" }, `${p.name}${p.id === group.hostId ? " ★" : ""}${p.id === me.id ? ` ${t("ranking.you")}` : ""}`,
+      p.wins > 0 && h("span", { role: "img", "aria-label": tn("ranking.wins", p.wins) }, ` 🏆${p.wins > 1 ? ` ${p.wins}` : ""}`)),
     h("strong", { class: "score" }, `${p.score}`)))));
 
   if (history.length) ranking.push(section(t("ranking.words"), history.map((w) => [h("div", { class: "row past" },
@@ -485,7 +500,7 @@ function render(id, data) {
       h("strong", {}, w.word),
       h("p", { class: "muted" }, outcome(w), w.chooserPoints && [h("br"), `${t("word.chosenBy", { name: nameOf(w.chosenBy) })} ${w.chooserPoints > 0 ? "+" : ""}${w.chooserPoints}`]),
       h("div", { class: "actions" },
-        w.photoId && w.status === "won" && (w.winnerId !== me.id || w.reports > 0) && reportButton(w.photoId, nameOf(w.winnerId), w, true),
+        w.photoId && w.canReport && (w.winnerId !== me.id || w.reports > 0) && reportButton(w.photoId, nameOf(w.winnerId), w, true),
         h("button", { class: "small plain", "aria-label": t("chat.count", { word: w.word, n: w.comments }), "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
           if (!openThreads.delete(w.id)) openThreads.add(w.id);
           render(id, data);
@@ -528,6 +543,9 @@ function render(id, data) {
         h("button", { class: "small plain", "aria-label": t("manage.removeFor", { name: p.name }), onclick: () => {
           if (confirm(t("manage.removeConfirm", { name: p.name }))) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
         } }, t("manage.remove"))))),
+    h("button", { class: "big plain", onclick: () => {
+      if (confirm(t("manage.restartConfirm"))) act("/restart", { method: "POST" });
+    } }, t("manage.restart")),
     leave,
     h("button", { class: "big plain danger", onclick: () => {
       if (confirm(t("manage.deleteConfirm")))

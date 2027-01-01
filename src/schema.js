@@ -1,5 +1,5 @@
 // Het schema wordt bij het eerste verzoek aangemaakt, zodat uitrollen geen losse migratiestap nodig heeft.
-const STATEMENTS = [
+export const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, day TEXT NOT NULL, n INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, is_public INTEGER NOT NULL,
@@ -56,7 +56,7 @@ const PINKIES = [
   `INSERT INTO meta (key, value) VALUES ('rules', 'pinkies')`,
 ];
 
-async function prepare(db) {
+export async function prepare(db) {
   const batch = (statements) => db.batch(statements.map((s) => db.prepare(s)));
   const done = () => db.prepare("SELECT 1 FROM meta WHERE key = 'rules'").first();
   await batch(STATEMENTS);

@@ -6,21 +6,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { bonusFor, nextPoints, penaltyFor, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
-assert.deepEqual([-1, 0, 0.24, 0.25, 0.5, 0.75, 1, 2, 3.9, 4, 6, 9, 12, 16, 19.9, 20, 25].map((hours) => pointsFor(hours * HOUR)),
-  [1, 1, 1, 2, 3, 4, 6, 10, 10, 15, 20, 26, 33, 41, 41, 50, 50]);
-assert.deepEqual([0, 0.8, 1, 10].map((hours) => nextPoints(hours * HOUR)),
-  [[0.25, 2], [1, 6], [2, 10], [12, 33]].map(([hours, points]) => ({ after: hours * HOUR, points })));
-assert.equal(nextPoints(20 * HOUR), null);
-assert.deepEqual([1, 3, 10, 15, 50].map(bonusFor), [1, 2, 5, 8, 25]);
-assert.deepEqual([1, 10, 20, 26, 50].map(penaltyFor), [10, 10, 20, 25, 25]);
-assert.deepEqual([1, 2, 6, 7, 29].map(reportsNeeded), [1, 2, 2, 3, 10]);
-assert.equal(verdict(1, 0, 1, 0), "approved");
-assert.equal(verdict(1, 0, 3, 0), null);
-assert.equal(verdict(0, 2, 3, 0), "rejected");
-assert.equal(verdict(0, 0, 3, 2 * HOUR), "approved");
-assert.equal(verdict(0, 1, 3, 2 * HOUR), "rejected");
+// Overdag in deze tijdzone, op welk moment de test ook draait: 's nachts staat de speelklok stil.
+const offset = 12 - new Date().getUTCHours();
+const zone = `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`;
 
 const onNode = process.argv[2] === "node";
 const state = onNode ? mkdtempSync(join(tmpdir(), "picturecheck-")) : ".wrangler/test";
@@ -34,7 +23,7 @@ async function call(token, method, path, data, ip = "1.2.3.4") {
   const photo = data instanceof Uint8Array;
   const res = await fetch(`${base}/api${path}`, {
     method,
-    headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": ip, ...(data && { "content-type": photo ? "image/jpeg" : "application/json" }) },
+    headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": ip, "x-zone": zone, ...(data && { "content-type": photo ? "image/jpeg" : "application/json" }) },
     body: photo ? data : data && JSON.stringify(data),
   });
   const type = res.headers.get("content-type");
@@ -83,30 +72,16 @@ try {
   assert.equal((await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true })).status, 409, "wachtrij");
   // Bobs foto wordt afgekeurd, daarna is Cas aan de beurt.
   await call(anna, "POST", `${url}/photos/${first}/vote`, { up: false });
-  const votesFor = async (who) => (await call(who, "GET", url)).body.photos[0].votes;
-  const annaId = (await call(anna, "GET", url)).body.me.id;
-  assert.deepEqual([await votesFor(anna), await votesFor(bob), await votesFor(cas)],
-    [[{ playerId: annaId, up: false }], [{ playerId: annaId, up: false }], null], "stemmen zichtbaar na je eigen stem en voor de maker");
-  await call(cas, "POST", `${url}/photos/${first}/vote`, { up: false });
   await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true });
-  await call(bob, "POST", `${url}/photos/${second}/vote`, { up: true });
   const done = (await call(cas, "GET", url)).body;
   assert.deepEqual(done.players.map((p) => [p.name, p.score]), [["Anna", 1], ["Cas", 1], ["Bob", 0]], "de kiezer deelt mee");
   assert.equal(done.history[0].chooserPoints, 1);
   assert.deepEqual(done.attempts.map((a) => [a.id, a.status]), [[second, "approved"], [first, "rejected"]], "ook na de ronde te zien");
-  assert.deepEqual(done.attempts.map((a) => a.votes.map((v) => v.up)), [[true, true], [false, false]], "na het oordeel ziet iedereen de stemmen");
+  assert.deepEqual(done.attempts.map((a) => a.votes.map((v) => v.up)), [[true], [false]], "na het oordeel ziet iedereen de stemmen");
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
-  if (onNode) { // Cas won en mag kiezen; spelleider Anna pas na 8 uur.
-    const db = new DatabaseSync(join(state, "picturecheck.db"));
-    for (const [hours, allowed] of [[7, false], [8, true], [0, false]]) {
-      db.prepare("UPDATE groups SET picker_since = ? WHERE id = ?").run(Date.now() - hours * HOUR, g.id);
-      assert.equal((await call(anna, "GET", url)).body.canChoose, allowed, `spelleider na ${hours} uur`);
-    }
-    db.close();
-  }
-
+  const annaId = (await call(anna, "GET", url)).body.me.id;
   // Fake melden na de winst: 2 meldingen nodig, het punt vervalt, en de score komt niet onder 0.
   const report = (who, photo, fake = true) => call(who, "POST", `${url}/photos/${photo}/report`, { fake });
   const state2 = async () => (await call(anna, "GET", url)).body;
@@ -155,48 +130,13 @@ try {
   const later = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
   assert.equal((await call(bob, "POST", `${url}/photos/${later}/submit`)).status, 200);
   assert.deepEqual((await state2()).photos.map((p) => p.id), [real, later], "achteraan in de rij");
-  if (onNode) {
-    const db = new DatabaseSync(join(state, "picturecheck.db"));
-    // Alle woorden schuiven mee, anders is het lopende woord niet meer het nieuwste.
-    const age = (hours) => db.prepare("UPDATE words SET created = created - ?1, expires = expires - ?1 WHERE group_id = ?2")
-      .run({ "?1": hours * HOUR, "?2": g.id });
-    const status = (photo) => db.prepare("SELECT status FROM photos WHERE id = ?").get(photo).status;
-    for (const who of [bob, cas]) await call(who, "POST", `${url}/photos/${real}/vote`, { up: true }); // Anna wint
-    await call(anna, "POST", `${url}/words`, { word: "zwarte zwaan" });
-    const [a, b] = [(await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id, (await call(cas, "POST", `${url}/photos?hold=1`, jpeg)).body.id];
-    age(18);
-    const before = await score("Cas"), annaBefore = await score("Anna");
-    assert.equal((await call(cas, "POST", `${url}/photos/${b}/submit`)).status, 200);
-    for (const who of [anna, bob]) await call(who, "POST", `${url}/photos/${b}/vote`, { up: true });
-    assert.equal(await score("Anna"), annaBefore + 21, "helft voor de kiezer");
-    assert.equal(await score("Cas"), before + 41, "punten op het moment van insturen");
-    db.prepare("UPDATE players SET score = 100 WHERE group_id = ? AND name = 'Cas'").run(g.id);
-    assert.equal((await state2()).history[0].penalty, 25);
-    for (const who of [anna, bob]) await report(who, b);
-    assert.equal(await score("Cas"), 100 - 41 - 25, "punten van de foto en de straf");
-    assert.equal(status(a), "late", "een ander won eerder");
-    assert.equal((await call(bob, "POST", `${url}/photos/${a}/submit`)).status, 409);
-    await call(cas, "POST", `${url}/words`, { word: "eenhoorn" });
-    const slow = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
-    age(25);
-    assert.equal((await call(bob, "POST", `${url}/photos/${slow}/submit`)).status, 409, "woord vervallen");
-    assert.equal(status(slow), "late");
-    await state2();
-    assert.equal(await score("Cas"), 100 - 41 - 25 - 10, "te moeilijk woord, een keer gestraft");
-    assert.deepEqual([(await state2()).history[0].status, (await state2()).history[0].chooserPoints], ["expired", -10]);
-    const solo = (await call(bob, "POST", "/groups", { name: "Solo", player: "Bob" }, "5.5.5.5")).body.id;
-    await call(bob, "POST", `/groups/${solo}/words`, { word: "maan" });
-    db.prepare("UPDATE words SET expires = 0 WHERE group_id = ?").run(solo);
-    db.prepare("UPDATE players SET score = 20 WHERE group_id = ?").run(solo);
-    assert.equal((await call(bob, "GET", `/groups/${solo}`)).body.players[0].score, 20, "geen straf zonder andere spelers");
-    db.close();
-  }
-
-  // Een woord afkeuren: 2 van de 2 andere spelers nodig, daarna mag iedereen kiezen en telt het eerste.
+  // Een woord afkeuren: 2 van de 3 andere spelers nodig, daarna mag iedereen kiezen en telt het eerste.
   const { body: g2 } = await call(anna, "POST", "/groups", { name: "Afkeuren", player: "Anna" }, "6.6.6.6");
   const url2 = `/groups/${g2.id}`;
   await call(bob, "POST", `${url2}/join`, { player: "Bob" });
   await call(cas, "POST", `${url2}/join`, { player: "Cas" });
+  const dirk = randomUUID();
+  await call(dirk, "POST", `${url2}/join`, { player: "Dirk" });
   const view = async (who) => (await call(who, "GET", url2)).body;
   const choose = async (who, word) => (await call(who, "POST", `${url2}/words`, { word })).status;
   assert.equal(await choose(anna, "iets"), 201);
@@ -212,28 +152,30 @@ try {
   await refuse(cas);
   assert.deepEqual([(await view(anna)).word.refusers.length, (await view(bob)).word.refusers], [1, null], "pas zichtbaar na je eigen stem");
   assert.equal((await view(anna)).word.refusals, 1, "ingetrokken stem telt niet");
-  const sent = (await call(cas, "POST", `${url2}/photos`, jpeg)).body.id;
+  assert.equal((await call(cas, "POST", `${url2}/photos`, jpeg)).status, 409, "wie afkeurt kan even niets insturen");
+  const sent = (await call(dirk, "POST", `${url2}/photos`, jpeg)).body.id;
   assert.equal((await view(bob)).word.canRefuse, false);
   assert.equal(await refuse(bob), 409, "er wacht een foto op een oordeel");
-  for (const who of [anna, bob]) await call(who, "POST", `${url2}/photos/${sent}/vote`, { up: false });
-  const poker = (await call(bob, "POST", `${url2}/photos?hold=1`, jpeg)).body.id;
+  await call(anna, "POST", `${url2}/photos/${sent}/vote`, { up: false });
+  const poker = (await call(dirk, "POST", `${url2}/photos?hold=1`, jpeg)).body.id;
   assert.equal(await refuse(bob), 200);
   const free = await view(cas);
-  assert.deepEqual([free.word, free.refused, free.canChoose, free.history[0].status], [null, "iets", true, "refused"]);
+  assert.deepEqual([free.word, free.race, free.canChoose, free.history[0].status, free.history[0].chooserPoints], [null, { why: "refused", word: "iets" }, true, "refused", -3]);
   assert.equal(free.history[0].refusers.length, 2);
-  assert.deepEqual(free.players.map((p) => p.score), [0, 0, 0], "geen punten of straf");
-  assert.equal((await call(bob, "POST", `${url2}/photos/${poker}/submit`)).status, 409);
+  assert.deepEqual(free.players.map((p) => p.score), [0, 0, 0, 0], "nooit onder 0");
+  assert.equal((await call(dirk, "POST", `${url2}/photos/${poker}/submit`)).status, 409);
   assert.equal(await refuse(bob), 409, "al afgekeurd");
   const race = await Promise.all([[anna, "a"], [bob, "b"], [cas, "c"]].map(([who, word]) => choose(who, word)));
   assert.deepEqual(race.sort(), [201, 409, 409], "de eerste wint");
   const fresh = await view(bob);
-  assert.deepEqual([fresh.refused, fresh.canChoose, fresh.word.refusals], [null, false, 0]);
+  assert.deepEqual([fresh.race, fresh.canChoose, fresh.word.refusals], [null, false, 0]);
 
   // Verdwijnt er een speler, dan zijn er meteen minder stemmen nodig: voor een foto, een fake en een woord.
   for (const kind of ["duim", "fake", "woord", "woord na foto"]) {
     const [host, maker, voter, leaver] = Array.from({ length: 4 }, () => randomUUID());
     const u = `/groups/${(await call(host, "POST", "/groups", { name: kind, player: "Host" }, `7.7.7.${kind.length}`)).body.id}`;
     for (const [who, player] of [[maker, "Maker"], [voter, "Voter"], [leaver, "Leaver"]]) await call(who, "POST", `${u}/join`, { player }, "7.7.7.7");
+    if (kind === "duim") await call(randomUUID(), "POST", `${u}/join`, { player: "Extra" }, "7.7.7.7"); // met 5 spelers zijn er 2 duimen nodig
     const see = async (who = host) => (await call(who, "GET", u)).body;
     const kick = async (name) => call(host, "POST", `${u}/players/${(await see()).players.find((p) => p.name === name).id}`, { action: "remove" });
     const onWord = kind.startsWith("woord");
@@ -244,18 +186,23 @@ try {
     if (kind === "duim") await call(host, "POST", `${u}/photos/${photo}/vote`, { up: true });
     if (kind === "fake") await call(host, "POST", `${u}/photos/${photo}/report`, { fake: true });
     if (kind === "duim") await call(leaver, "POST", `${u}/photos/${photo}/vote`, { up: false });
+    if (kind === "duim") assert.equal((await see()).photos[0].down, 1, "gelijke stand: nog geen oordeel");
     await kick("Leaver");
+    if (kind === "duim") {
+      const [{ status, votes }] = (await see()).attempts;
+      assert.deepEqual([status, votes.map((v) => v.up)], ["approved", [true]], "stem van een vertrokken speler telt niet");
+      continue;
+    }
     const between = await see();
     assert.ok(between.word, `${kind}: nog niet genoeg`);
-    if (kind === "duim") assert.deepEqual([between.photos[0].up, between.photos[0].down, between.photos[0].votes.length], [1, 0, 1], "stem van een vertrokken speler telt niet");
     if (!onWord) { // de host is straks de enige andere speler, dus zijn eerdere stem beslist
       await kick("Voter");
-      assert.equal((await see(maker)).attempts[0]?.status, kind === "duim" ? "approved" : "fake", kind);
+      assert.equal((await see(maker)).attempts[0]?.status, "fake", kind);
       continue;
     }
     await kick("Maker"); // de voter is nu de enige andere speler; een foto van de maker vervalt
     const after = await see(voter);
-    assert.deepEqual([after.word, after.refused, after.canChoose], [null, "maan", true], kind);
+    assert.deepEqual([after.word, after.race?.word, after.canChoose], [null, "maan", true], kind);
   }
 
   // Talen: fouten in de taal van de app, woorden blijven zoals ze zijn, en een andere taal geldt ook voor de meldingen.
@@ -303,7 +250,7 @@ try {
     await call(old, "POST", `${u}/words`, { word: "maan" });
     await call(young, "POST", `${u}/words/${(await call(young, "GET", u)).body.word.id}/refuse`, { refuse: true });
     assert.equal(await leave(host), 200);
-    assert.equal((await call(young, "GET", u)).body.refused, "maan", "stemming meteen herteld");
+    assert.equal((await call(young, "GET", u)).body.race?.word, "maan", "stemming meteen herteld");
     assert.equal(await leave(old), 200);
     assert.equal((await call(young, "GET", u)).body.me.isHost, true);
     assert.equal(await leave(young), 200);

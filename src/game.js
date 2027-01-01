@@ -37,7 +37,11 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
     const [photo] = pending;
 
     if (!photo) {
-      if (now < word.expires) return judgeRefusals(env, ctx, group, word);
+      if (now < word.expires) {
+        // Na de eerste uren ligt het vast, ook als er door een vertrek ineens genoeg stemmen zijn.
+        if (playTime(word.created, now, group.zone) < R.REFUSE_WINDOW) await judgeRefusals(env, ctx, group, word);
+        return;
+      }
       // Straf voor de kiezer, maar niet als er niemand was om het woord te raden.
       const tooHard = `EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'open')
         AND NOT EXISTS (SELECT 1 FROM photos WHERE word_id = ?1 AND status = 'pending')
@@ -142,7 +146,8 @@ async function openChoice(env, ctx, groupId, word, now) {
   const group = await env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(groupId).first();
   if (!group || group.picker_open || !anyoneChooses(word, group, now)) return;
   const res = await env.DB.prepare("UPDATE groups SET picker_open = 1 WHERE id = ? AND picker_open = 0").bind(groupId).run();
-  if (res.meta.changes) ctx.waitUntil(notify(env, group, { except: [group.picker_id] }, "anyone", {}));
+  const known = ["refused", "expired"].includes(word?.status); // dat stond al in de melding over dat woord
+  if (res.meta.changes && !known) ctx.waitUntil(notify(env, group, { except: [group.picker_id] }, "anyone", {}));
 }
 
 // Genoeg afkeuringen: het woord vervalt, de kiezer krijgt een kleine straf en iedereen mag een nieuw woord kiezen.

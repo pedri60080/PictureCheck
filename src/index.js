@@ -6,7 +6,7 @@ import { validSubscription } from "./push.js";
 import { langOf, translate } from "./i18n.js";
 import { deliverWaiting, notify, vapidKeys } from "./notify.js";
 import { anyoneChooses, currentWord, judgeReports, pendingPhotos, tick, worth } from "./game.js";
-import { afterPlay, DEFAULT_ZONE, nightUntil, playTime, validZone } from "./clock.js";
+import { afterPlay, DEFAULT_ZONE, nightsBetween, nightUntil, playTime, validZone } from "./clock.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
 
 const ID = "([0-9a-f-]{36})";
@@ -233,12 +233,13 @@ route("GET", "/groups/:id", async (c, id) => {
     canChoose: !open && mayChoose(word, group, me, now),
     // Waarom iedereen nu mag kiezen: het woord is afgekeurd of niet gehaald, of wie aan de beurt is wacht te lang.
     race: !open && ["refused", "expired"].includes(word?.status) ? { why: word.status, word: word.word } : anyone ? { why: "late" } : null,
-    anyoneAt: open ? null : afterPlay(group.picker_since, R.PICK_TIMEOUT, group.zone),
+    anyoneAt: open || anyoneChooses(word, group, now) ? null : afterPlay(group.picker_since, R.PICK_TIMEOUT, group.zone),
     night: nightUntil(now, group.zone),
     goal: R.GOAL,
     champion: champion ? { ...champion, points: group.champion_score } : null, // van het spel dat net is gewonnen
     word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
       points, bonus: R.bonusFor(points), tooHard: R.TOO_HARD_PENALTY, next: next && { at: afterPlay(word.created, next.after, group.zone), points: next.points },
+      nights: nightsBetween(word.created, word.expires, group.zone), // dan staat de klok stil
       blocked, attemptsLeft: attemptsOver, rejectedPenalty: R.REJECTED_PENALTY,
       held: held?.id ?? null, // alleen de maker weet dat hij pokert
       refusalsNeeded: R.refusalsNeeded(players.filter((p) => p.status === "active" && p.id !== word.chosen_by).length),

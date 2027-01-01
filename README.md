@@ -5,22 +5,33 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 ## Spelregels
 
 - Besloten groep: iedereen met de link kan meedoen. Open groep: staat in de lijst, de spelleider geeft akkoord.
-- Alleen de winnaar van een woord krijgt punten, op basis van het moment van insturen. Een moeilijk woord staat langer open en levert meer op: 1, 2, 3 en 4 punten in de eerste vier kwartieren, en daarna:
+- Punten heten **Pinkies**. Wie als eerste 100 Pinkies heeft, wint het spel en krijgt een 🏆 achter de naam. Daarna begint iedereen weer op 0 en kiest de winnaar het eerste woord. Komen er twee tegelijk over de 100, dan wint de hoogste stand, en bij gelijke stand de fotograaf.
+- Nachtrust: tussen 23:00 en 7:00 staat de klok stil, in de tijdzone van de spelleider. Insturen en stemmen kan dan gewoon, meldingen wachten tot de ochtend. Alle uren hieronder zijn speeluren.
+- Een woord staat 16 speeluren open: precies een etmaal.
+- Alleen de winnaar van een woord krijgt Pinkies, op basis van het moment van insturen. Een moeilijk woord staat langer open en levert meer op: 1, 2, 3 en 4 Pinkies in de eerste vier kwartieren, en daarna:
 
-  | Na (uur) | 1 | 2 | 4 | 6 | 9 | 12 | 16 | 20 |
+  | Na (uur) | 1 | 2 | 3 | 4 | 6 | 8 | 11 | 13 |
   |---|---|---|---|---|---|---|---|---|
-  | Punten | 6 | 10 | 15 | 20 | 26 | 33 | 41 | 50 |
+  | Pinkies | 6 | 10 | 15 | 20 | 26 | 33 | 41 | 50 |
 
-- Pokeren: bewaar je foto in de app en stuur hem later in voor meer punten. Alleen jij ziet dat je pokert. Wint een ander eerder of vervalt het woord, dan is je foto niets waard.
-- De eerst ingestuurde foto wordt eerst beoordeeld. 2 duimpjes omhoog is genoeg (bij 2 of 3 spelers: 1). Na 2 uur beslist de meerderheid; zonder stemmen is de foto goedgekeurd. Wie zelf heeft gestemd, en de maker, kan zien wie wat stemde. Na het oordeel kan iedereen dat. Dit geldt ook voor fake-meldingen en het afkeuren van een woord. Verdwijnt er een speler uit de groep, dan tellen zijn stemmen niet meer mee en zijn er minder stemmen nodig, ook voor wat al loopt.
+- Pokeren: bewaar je foto in de app en stuur hem later in voor meer Pinkies. Alleen jij ziet dat je pokert. Wint een ander eerder of vervalt het woord, dan is je foto niets waard.
+- De eerst ingestuurde foto wordt eerst beoordeeld. Na 2 uur beslist de meerderheid; bij een gelijke stand of zonder stemmen is de foto goedgekeurd. Zoveel stemmen zijn eerder al genoeg:
+
+  | Spelers | 2 | 3-4 | 5 | 6-7 | 8 | 9 | 10-11 | 12 | 13 | 14-15 | 16 | 17 | 18-19 | 20 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | Foto goed- of afkeuren | 1 | 1 | 2 | 2 | 2 | 3 | 3 | 3 | 4 | 4 | 4 | 5 | 5 | 5 |
+  | Woord afkeuren | 1 | 2 | 2 | 3 | 4 | 4 | 5 | 6 | 6 | 7 | 8 | 8 | 9 | 10 |
+
+- Wie zelf heeft gestemd, en de maker, kan zien wie wat stemde. Na het oordeel kan iedereen dat. Dit geldt ook voor fake-meldingen en het afkeuren van een woord. Verdwijnt er een speler uit de groep, dan tellen zijn stemmen niet meer mee en zijn er minder stemmen nodig, ook voor wat al loopt.
+- Een afgekeurde foto kost 3 Pinkies. Per woord heb je 3 pogingen; een fake telt ook als poging. Een score komt nooit onder 0.
 - Afgekeurde en fake foto's blijven zichtbaar tot het volgende woord.
-- Wie het woord koos, speelt die ronde niet mee, maar krijgt de helft van de punten (afgerond naar boven) als iemand het haalt. Vervalt het woord omdat het te moeilijk was, dan kost dat de kiezer 10 punten.
-- Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker strafpunten en vervallen de punten van die foto. De straf is wat de foto waard was, met een minimum van 10 en een maximum van 25. Een score komt nooit onder 0. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
-- Je kunt een groep verlaten en later weer meedoen; je punten blijven bewaard. De spelleider kan een ander aanwijzen als spelleider. Vertrekt hij zonder dat te doen, dan neemt de speler die het langst meedoet het over. Vertrekt de laatste speler, dan verdwijnt de groep.
+- Wie het woord koos, speelt die ronde niet mee, maar krijgt de helft van de Pinkies (afgerond naar boven) als iemand het haalt. Haalt niemand het, dan kost dat de kiezer 10 Pinkies.
+- Een foto van een plaatje of scherm telt niet. Spelers kunnen zo'n foto melden als fake, ook nog na de winst, tot het hele spel is gewonnen. Bij genoeg meldingen krijgt de maker strafpunten en vervallen de Pinkies van die foto. De straf is wat de foto waard was, met een minimum van 10 en een maximum van 25. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
+- Spelers kunnen een woord afkeuren in de eerste 8 uur, behalve wie het koos. Lukt dat, dan kost het de kiezer 3 Pinkies. Wie afkeurt kan 2 uur niets insturen, ook na het intrekken van de stem. Afkeuren kan niet zolang er een foto op een oordeel wacht.
+- Is een woord afgekeurd of door niemand gehaald, dan mag iedereen een nieuw woord kiezen: de eerste wint. Dat mag ook als de winnaar na 1 uur nog niet heeft gekozen.
+- De spelleider kan opnieuw beginnen: iedereen gaat naar 0, de bekers blijven.
+- Je kunt een groep verlaten en later weer meedoen; je Pinkies blijven bewaard. De spelleider kan een ander aanwijzen als spelleider. Vertrekt hij zonder dat te doen, dan neemt de speler die het langst meedoet het over. Vertrekt de laatste speler, dan verdwijnt de groep.
 - Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De chat loopt door over alle woorden, met een kaart per woord. De schrijver en de spelleider kunnen een reactie verwijderen.
-- Spelers kunnen een woord afkeuren, behalve wie het koos. Nodig: evenveel stemmen als bij een fake. Het woord vervalt dan zonder punten of straf, ook voor wie pokert. Daarna mag iedereen een nieuw woord kiezen: de eerste wint. Afkeuren kan niet zolang er een foto op een oordeel wacht.
-- Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
-- Kiest de winnaar binnen 8 uur geen nieuw woord, dan mag de spelleider het ook doen.
 
 De getallen staan in `src/rules.js`.
 
