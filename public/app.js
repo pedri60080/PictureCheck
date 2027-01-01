@@ -231,7 +231,7 @@ function accountSection(email, done, cancel) {
 const toHome = () => (location.hash && location.hash !== "#/" ? (location.hash = "#/") : navigate());
 
 const steps = () => h("ol", { class: "steps" }, [
-  ["💡", t("home.step1"), t("home.step1text")],
+  ["💡", t("home.step1"), t("word.anything")],
   ["📸", t("home.step2"), t("home.step2text")],
   ["👍", t("home.step3"), t("home.step3text")],
 ].map(([icon, title, text]) => h("li", {}, h("span", { class: "icon", "aria-hidden": "true" }, icon), h("h3", {}, title), h("p", {}, text))));
@@ -514,6 +514,7 @@ function render(id, data) {
       late: () => t("word.raceLate", { name: nameOf(group.pickerId) }) }[data.race.why]();
     parts.push(section(race ? t("word.race") : t("word.choose"),
       h("p", {}, race || (data.anyoneAt ? t("word.chooseBefore", { time: when(data.anyoneAt) }) : t("word.chooseLate"))),
+      h("p", { class: "muted" }, `💡 ${t("word.anything")}`),
       form(t("word.start"), async () => {
         try {
           await api(`/groups/${id}/words`, { method: "POST", json: { word: input.value } });
