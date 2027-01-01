@@ -26,6 +26,9 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
                     AND EXISTS (SELECT 1 FROM words WHERE id = ?3 AND status = 'open')`).bind(now, groupId, word.id),
         db.prepare(`UPDATE words SET status = 'expired' WHERE id = ?1 AND status = 'open'
                     AND NOT EXISTS (SELECT 1 FROM photos WHERE word_id = ?1 AND status = 'pending')`).bind(word.id),
+        // Wie te lang pokert, is te laat.
+        db.prepare(`UPDATE photos SET status = 'late' WHERE word_id = ?1 AND status = 'held'
+                    AND EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'expired')`).bind(word.id),
       ]);
       if (res[1].meta.changes)
         ctx.waitUntil(notify(env, group, { only: [group.host_id] }, `"${word.word}" is vervallen. Kies een nieuw woord.`));
@@ -67,7 +70,7 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
       db.prepare(`UPDATE groups SET picker_id = ?2, picker_since = ?3 WHERE id = ?4 AND ${stillPending}`)
         .bind(photo.id, photo.player_id, now, groupId),
       db.prepare("UPDATE photos SET status = 'approved' WHERE id = ? AND status = 'pending'").bind(photo.id),
-      db.prepare("UPDATE photos SET status = 'late' WHERE word_id = ? AND status = 'pending'").bind(word.id),
+      db.prepare("UPDATE photos SET status = 'late' WHERE word_id = ? AND status IN ('pending', 'held')").bind(word.id),
     ]);
     if (res[3].meta.changes) {
       const winner = await db.prepare("SELECT name FROM players WHERE id = ?").bind(photo.player_id).first();
