@@ -323,6 +323,14 @@ try {
     const html = await page.text();
     assert.match(html, /rel="canonical" href="https:\/\/voorbeeld\.test\/"/);
     assert.match(html, /og:image" content="https:\/\/voorbeeld\.test\/delen\.png"/);
+    // Na een release mag niemand oude schermen uit de cache krijgen.
+    for (const [file, type] of [["app.js", "javascript"], ["style.css", "css"]]) {
+      assert.ok(html.includes(`"/v/v9.9.9/${file}"`) && !html.includes(`"/${file}"`), file);
+      const res = await fetch(`${base}/v/v9.9.9/${file}`);
+      assert.deepEqual([res.status, res.headers.get("content-type").includes(type)], [200, true]);
+    }
+    assert.equal((await fetch(`${base}/v/v9.9.9/lang-nl.js`)).status, 200);
+    assert.equal((await fetch(`${base}/v/v9.9.9/_headers`)).status, 404);
     assert.equal((await fetch(`${base}/_headers`)).status, 404);
   } else assert.equal((await fetch(`${base}/__scheduled?cron=*`)).status, 200);
   assert.equal((await call(anna, "DELETE", url)).status, 200);

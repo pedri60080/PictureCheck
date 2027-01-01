@@ -23,6 +23,13 @@ const ctx = { waitUntil: (promise) => promise.catch((e) => console.error(e)) };
 // Alleen deze vaste bestanden zijn op te vragen.
 const files = new Map(readdirSync(PUBLIC).filter((name) => TYPES[extname(name)])
   .map((name) => [`/${name}`, { body: readFileSync(join(PUBLIC, name)), type: TYPES[extname(name)] }]));
+// Cloudflare laat browsers scripts uren bewaren. Met de versie in het adres haalt iedereen na een release meteen de nieuwe op.
+// De modules laden elkaar met een relatief adres en krijgen de versie dus vanzelf mee.
+const VERSIONED = /^\/v\/[^/]+(?=\/[^/]+\.(?:js|css)$)/;
+{
+  const page = files.get("/index.html");
+  page.body = Buffer.from(page.body.toString().replace(/"(\/(?:app\.js|style\.css))"/g, `"/v/${encodeURIComponent(VERSION)}$1"`));
+}
 // Zoekmachines en gedeelde links hebben het volledige adres nodig.
 if (process.env.PUBLIC_URL) {
   const url = new URL("/", process.env.PUBLIC_URL).href;
@@ -59,7 +66,7 @@ async function handle(req, res) {
     return res.end(JSON.stringify({ version: VERSION }));
   }
   if (!pathname.startsWith("/api/")) {
-    const file = (req.method === "GET" || req.method === "HEAD") && files.get(pathname);
+    const file = (req.method === "GET" || req.method === "HEAD") && files.get(pathname.replace(VERSIONED, ""));
     if (!file) return res.writeHead(404, headers).end();
     res.writeHead(200, { ...headers, "content-type": file.type, "cache-control": "no-cache" });
     return res.end(req.method === "HEAD" ? undefined : file.body);
