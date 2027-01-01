@@ -30,10 +30,12 @@ export const LIMITS = {
 };
 
 // Hoe langer een woord openstaat, hoe moeilijker het blijkbaar is en hoe meer het oplevert.
-// Het eerste uur telt per kwartier: 1, 2, 3, 4. Het tweede uur is 6, daarna komt er elk uur 4 bij (94 in het 24e uur).
+// Het eerste uur telt per kwartier: 1, 2, 3, 4. Het tweede uur is 6, daarna komt er elk uur 4 bij.
+// Het 19e uur is 75 en vanaf daar komt er elk uur 5 bij, tot 100 in het 24e uur.
 export function pointsFor(elapsed) {
   if (elapsed < HOUR) return 1 + Math.floor(elapsed / (15 * MINUTE));
-  return 2 + 4 * Math.floor(Math.min(elapsed, WORD_LIFETIME - 1) / HOUR);
+  const hours = Math.floor(Math.min(elapsed, WORD_LIFETIME - 1) / HOUR); // hele uren die voorbij zijn
+  return hours < 18 ? 2 + 4 * hours : 75 + 5 * (hours - 18);
 }
 // Wanneer de punten weer stijgen en naar hoeveel, of null in het laatste uur.
 export function nextPoints(elapsed) {

@@ -8,10 +8,10 @@ import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { nextPoints, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
-assert.deepEqual([0, 0.24, 0.25, 0.5, 0.75, 0.99, 1, 1.99, 2, 3, 12, 23, 23.9, 25].map((hours) => pointsFor(hours * HOUR)),
-  [1, 1, 2, 3, 4, 4, 6, 6, 10, 14, 50, 94, 94, 94]);
+assert.deepEqual([0, 0.24, 0.25, 0.5, 0.75, 0.99, 1, 1.99, 2, 3, 12, 17, 18, 19, 23, 23.9, 25].map((hours) => pointsFor(hours * HOUR)),
+  [1, 1, 2, 3, 4, 4, 6, 6, 10, 14, 50, 70, 75, 80, 100, 100, 100]);
 assert.deepEqual([0, 0.8, 1.5, 22.5].map((hours) => nextPoints(hours * HOUR)),
-  [[0.25, 2], [1, 6], [2, 10], [23, 94]].map(([hours, points]) => ({ after: hours * HOUR, points })));
+  [[0.25, 2], [1, 6], [2, 10], [23, 100]].map(([hours, points]) => ({ after: hours * HOUR, points })));
 assert.equal(nextPoints(23 * HOUR), null);
 assert.deepEqual([1, 2, 6, 7, 29].map(reportsNeeded), [1, 2, 2, 3, 10]);
 assert.equal(verdict(1, 0, 1, 0), "approved");
@@ -147,7 +147,7 @@ try {
     const before = await score("Cas");
     assert.equal((await call(cas, "POST", `${url}/photos/${b}/submit`)).status, 200);
     for (const who of [anna, bob]) await call(who, "POST", `${url}/photos/${b}/vote`, { up: true });
-    assert.equal(await score("Cas"), before + 74, "punten op het moment van insturen");
+    assert.equal(await score("Cas"), before + 75, "punten op het moment van insturen");
     assert.equal(status(a), "late", "een ander won eerder");
     assert.equal((await call(bob, "POST", `${url}/photos/${a}/submit`)).status, 409);
     await call(cas, "POST", `${url}/words`, { word: "eenhoorn" });
