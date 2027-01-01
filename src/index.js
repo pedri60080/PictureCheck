@@ -443,8 +443,21 @@ route("GET", "/groups/:id/chat", async (c, id) => {
        FROM comments c JOIN players p ON p.id = c.player_id
        WHERE c.word_id IN (SELECT id FROM words WHERE group_id = ? ORDER BY created DESC, rowid DESC LIMIT ?))
      WHERE nr <= 100 ORDER BY nr DESC`).bind(id, size).all();
+  // Afgekeurde foto's staan tussen de reacties, op het moment van het oordeel. De foto op de woordkaart hoeft er niet nog eens bij.
+  const fresh = Date.now() - R.PHOTO_TTL;
+  const misses = (await db.prepare(
+    `SELECT f.id, f.word_id AS wordId, f.status, p.name, f.created AS sent, COALESCE(v.at, f.created) AS created
+     FROM photos f JOIN players p ON p.id = f.player_id LEFT JOIN verdicts v ON v.photo_id = f.id
+     WHERE f.status IN ('rejected', 'fake') AND f.word_id IN (SELECT id FROM words WHERE group_id = ? ORDER BY created DESC, rowid DESC LIMIT ?)
+     ORDER BY created, f.rowid`).bind(id, size).all()).results
+    .filter((f) => f.sent > fresh && !words.some((w) => w.photoId === f.id));
+  await Promise.all(misses.map(async (f) => {
+    f.votes = (await votesOn(db, f.id)).map((v) => ({ playerId: v.player_id, up: !!v.up }));
+    f.reporters = f.status === "fake" ? await reportsOn(db, f.id) : [];
+  }));
+  const missed = Map.groupBy(misses.map(({ sent, ...miss }) => miss), (miss) => miss.wordId);
   const comments = Map.groupBy(results.map(({ nr, ...comment }) => comment), (comment) => comment.wordId);
-  return json({ more, words: words.reverse().map((w) => ({ ...w, comments: comments.get(w.id) ?? [] })) });
+  return json({ more, words: words.reverse().map((w) => ({ ...w, comments: comments.get(w.id) ?? [], misses: missed.get(w.id) ?? [] })) });
 });
 
 route("POST", "/groups/:id/words/:id/comments", async (c, id, wordId) => {

@@ -275,6 +275,9 @@ try {
   assert.deepEqual(talked.comments.map((c) => [c.name, c.text]), [["Bob", "Mooie zwaan!"], ["Cas", "Dank je"]]);
   assert.deepEqual([talked.status, talked.photoId], (({ status, photoId }) => [status, photoId])(past.find((w) => w.id === talked.id)));
   assert.ok(talked.chosenBy && talked.winner);
+  assert.deepEqual(talked.misses.map((f) => [f.id, f.name, f.status, f.votes.map((v) => v.up)]), [[first, "Bob", "rejected", [false]]], "een afgekeurde foto staat in de chat");
+  assert.ok(talked.misses[0].created <= talked.comments[0].created);
+  assert.ok(chat.words.every((w) => w.misses.every((f) => f.id !== w.photoId)), "niet dubbel met de woordkaart");
   const short = (await call(anna, "GET", `${url}/chat?words=1`)).body;
   assert.deepEqual([short.more, short.words.map((w) => w.id)], [chat.words.length > 1, [chat.words.at(-1).id]]);
   assert.equal((await call(randomUUID(), "GET", `${url}/chat`)).status, 403);

@@ -79,6 +79,7 @@ body:has(nav) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
 .topic { display:flex; gap:12px; align-items:center; margin-top:14px; padding:10px; border:1px solid var(--line); border-radius:14px; background:var(--card); }
 .topic:first-child { margin-top:0; }
 .topic.current { border-color:var(--sun); }
+.topic.miss { align-self:center; max-width:100%; margin:4px 0; padding:8px 12px; background:none; }
 .topic > div { min-width:0; overflow-wrap:anywhere; }
 .topic h2, .topic p { margin:0; }
 .topic h2 { font-size:17px; }

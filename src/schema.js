@@ -28,6 +28,8 @@ export const STATEMENTS = [
      PRIMARY KEY (word_id, player_id))`,
   // Wat een woord de kiezer opleverde (of kostte).
   `CREATE TABLE IF NOT EXISTS chooser_points (word_id TEXT PRIMARY KEY, points INTEGER NOT NULL)`,
+  // Wanneer een foto is afgekeurd of fake bleek, voor de plek in de chat.
+  `CREATE TABLE IF NOT EXISTS verdicts (photo_id TEXT PRIMARY KEY, at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word_id TEXT NOT NULL,
      player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)`,
