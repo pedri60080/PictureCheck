@@ -40,6 +40,8 @@ route("GET", "/config", async (c) =>
   json({
     turnstile: c.env.TURNSTILE_SECRET && c.env.TURNSTILE_SITE_KEY ? c.env.TURNSTILE_SITE_KEY : null,
     vapid: (await vapidKeys(c.env.DB)).publicKey,
+    // Feature flag voor de testfase: alleen de waarde "false" laat ook bestaande foto's toe.
+    cameraRequired: c.env.CAMERA_REQUIRED !== "false",
   }));
 
 // Open groepen, voor de openbare lijst. Alleen naam en aantal spelers.

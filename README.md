@@ -23,6 +23,10 @@ De getallen staan in `src/rules.js`.
 
 Zonder de Turnstile-waarden werkt de app, maar staat de botcontrole **uit**.
 
+## Feature flag: camera verplicht
+
+Standaard kan een speler alleen een foto insturen via de camera in de app. Met de variabele `CAMERA_REQUIRED=false` verschijnt ook de knop **Kies een foto** voor een bestaande foto. Dat is bedoeld voor de testfase.
+
 ## Draaien met Docker
 
     docker build -f docker/Dockerfile -t picturecheck .
@@ -45,6 +49,6 @@ Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag 
 
 ## Bekende grenzen
 
-- De app biedt alleen live camerabeeld, maar een handige speler kan dat omzeilen (virtuele camera, rechtstreeks uploaden, een scherm fotograferen). De groep is de controle.
+- De app biedt standaard alleen live camerabeeld, maar een handige speler kan dat omzeilen (virtuele camera, rechtstreeks uploaden, een scherm fotograferen). De groep is de controle.
 - Er is geen moderatie op groepsnamen in de openbare lijst.
 - Op een iPhone werken meldingen alleen vanaf het beginscherm; gebruik de herstellink om daar dezelfde speler te blijven.

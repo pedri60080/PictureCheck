@@ -1,5 +1,5 @@
 import { h } from "./dom.js";
-import { openCamera } from "./camera.js";
+import { fileToJpeg, openCamera } from "./camera.js";
 
 const app = document.getElementById("app");
 const store = {
@@ -163,6 +163,9 @@ function render(id, data) {
   const { group, me, word, players, photos, requests, history } = data;
   const nameOf = (pid) => players.find((p) => p.id === pid)?.name ?? "Oud-speler";
   const act = (path, options) => run(async () => { await api(`/groups/${id}${path}`, options); shown = ""; await refresh(); });
+  const sendPhoto = (blob) => act("/photos", { method: "POST", photo: blob });
+  const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
+    picker.files[0] && run(async () => sendPhoto(await fileToJpeg(picker.files[0]))) });
   const parts = [h("h1", {}, group.name)];
 
   if (requests.length) parts.push(section("Willen meedoen", requests.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
@@ -176,7 +179,8 @@ function render(id, data) {
       h("p", { class: "muted center" }, `Gekozen door ${nameOf(word.chosenBy)}`),
       h("p", { class: "word" }, word.word),
       h("p", { class: "muted center" }, left > 0 ? `Nog ${duration(left)}` : "De tijd is om, de foto's worden nog beoordeeld"),
-      word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, (blob) => act("/photos", { method: "POST", photo: blob })) }, "📸 Maak een foto"),
+      word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
+      word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
       word.chosenBy === me.id && h("p", { class: "muted center" }, "Jouw woord: de anderen zijn aan zet.")));
   } else if (data.canChoose) {
     const input = field("Bijvoorbeeld: zwaan", 40);
