@@ -13,7 +13,7 @@ public static class Setup
         services.AddDbContext<GameDb>(options => options.UseSqlite(connection).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddSingleton<BackgroundJobs>().AddSingleton<Notifier>();
         services.AddScoped<Caller>().AddScoped<Guard>().AddScoped<GameFlow>().AddScoped<Members>().AddScoped<Names>().AddScoped<Cleanup>().AddScoped<Accounts>()
-            .AddScoped<Groups>().AddScoped<GroupViews>().AddScoped<AdminViews>().AddScoped<PushDelivery>().AddScoped<Upkeep>();
+            .AddScoped<Groups>().AddScoped<GroupViews>().AddScoped<Admin>().AddScoped<PushDelivery>().AddScoped<Upkeep>();
         return services;
     }
 }

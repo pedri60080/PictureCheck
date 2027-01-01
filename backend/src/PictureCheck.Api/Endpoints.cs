@@ -171,8 +171,13 @@ public static class Endpoints
             return Done;
         });
 
-        api.MapGet("/admin", (AdminViews views) => views.OverviewAsync());
-        api.MapGet($"/admin/groups/{Id("id")}", (string id, string? words, AdminViews views) => views.GroupAsync(id, Size(words)));
+        api.MapGet("/admin", (Admin admin) => admin.OverviewAsync());
+        api.MapGet($"/admin/groups/{Id("id")}", (string id, string? words, Admin admin) => admin.GroupAsync(id, Size(words)));
+        api.MapDelete($"/admin/groups/{Id("id")}", async (string id, Admin admin) =>
+        {
+            await admin.DeleteGroupAsync(id);
+            return Done;
+        });
 
         api.Map("/{**rest}", IResult () => throw new GameException(404, "notFound"));
     }

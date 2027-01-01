@@ -58,6 +58,29 @@ public sealed class AdminTests : IDisposable
         Assert.Equal(403, (await game.CallAsync(admin, HttpMethod.Get, $"/groups/{group.Id}")).Status); // kijken, niet meespelen
     }
 
+    [Fact]
+    public async Task Only_an_admin_deletes_a_group_and_others_stay()
+    {
+        Game.TestGroup group = await game.GroupAsync("Anna", "Bob"), other = await game.GroupAsync("Cas", "Dirk");
+        await group.WordAsync("Anna");
+        string photo = await group.PhotoAsync("Bob"), path = $"/admin/groups/{group.Id}";
+        await game.LoginAsync(admin, "baas@example.com");
+        await game.LoginAsync(player, "speler@example.com");
+        game.SetAdmins("baas@example.com");
+        Assert.Equal(404, await DeleteAsync(admin, path)); // via internet
+        game.AtHome = true;
+        Assert.Equal(404, await DeleteAsync(player, path));
+        Assert.Equal(200, (await game.CallAsync(admin, HttpMethod.Get, path)).Status);
+
+        Assert.Equal(200, await DeleteAsync(admin, path));
+        Assert.Equal("404, 404", await StatusesAsync(admin, [path, $"/groups/{group.Id}/photos/{photo}"]));
+        Assert.Equal(404, await DeleteAsync(admin, path));
+        Assert.Equal(other.Id, (string?)Assert.Single((await GetAsync(admin, "/admin"))["groups"]!.AsArray())!["id"]);
+        Assert.Equal(2, (await other.SeeAsync())["players"]!.AsArray().Count);
+    }
+
+    private async Task<int> DeleteAsync(string who, string path) => (await game.CallAsync(who, HttpMethod.Delete, path)).Status;
+
     private async Task<JsonNode> GetAsync(string who, string path) => (await game.CallAsync(who, HttpMethod.Get, path)).Body;
 
     private async Task<string> StatusesAsync(string who, string[] paths)
