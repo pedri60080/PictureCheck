@@ -210,7 +210,7 @@ try {
     headers: { authorization: `Bearer ${bob}`, "x-lang": lang, "cf-connecting-ip": "3.3.3.3" } })).json());
   assert.equal((await inLang("en", "/groups/00000000-0000-0000-0000-000000000000/invite")).error, "This group does not exist (any more).");
   assert.equal((await inLang("xx", "/groups/00000000-0000-0000-0000-000000000000/invite")).error, "Deze groep bestaat niet (meer).");
-  assert.match((await inLang("de", `${url2}/words`, "POST", { word: "x" })).error, /^Es läuft schon ein Wort: „[abc]“\.$/);
+  assert.match((await inLang("de", `${url2}/words`, "POST", { word: "x" })).error, /^Es läuft schon ein Thema: „[abc]“\.$/);
   const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/test", keys: { p256dh: Buffer.alloc(65).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") } };
   assert.deepEqual(await inLang("fr", `${url2}/push`, "POST", { subscription }), { ok: true });
   const pushLang = () => {

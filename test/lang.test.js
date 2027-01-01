@@ -32,6 +32,6 @@ for (const [, key] of server.matchAll(/fail\(\d+, "([\w.]+)"/g)) assert.ok(`erro
 for (const [, line] of server.matchAll(/notify\((.*)\)\);/g))
   for (const [, key] of line.matchAll(/(?:\}, |\? |: )"(\w+)"(?=[,) ]| :)/g)) assert.ok(`push.${key}` in tables["../src/lang/"], `${key} in ${line}`);
 
-assert.equal(translate("en", "push.newWord", { word: "{{name}}" }), 'New word: "{{name}}". Who will get it?', "een woord wordt nooit ingevuld");
+assert.equal(translate("en", "push.newWord", { word: "{{name}}" }), 'New topic: "{{name}}". Who will get it?', "een woord wordt nooit ingevuld");
 assert.equal(translate("constructor", "error.generic"), translate("nl", "error.generic"), "onbekende taal: Nederlands");
 console.log("talen: ok");
