@@ -161,6 +161,7 @@ button.danger { color:#d0264f; }
 .ticking { font-variant-numeric:tabular-nums; }
 .now { max-width:55%; text-align:right; overflow-wrap:anywhere; }
 .guide { margin:0 0 12px; padding-left:22px; }
+button + .guide { margin-top:14px; }
 .guide li { margin-bottom:10px; }
 .guide li::marker { color:var(--accent); font-weight:700; }
 .guide button { margin-top:8px; }

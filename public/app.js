@@ -14,6 +14,9 @@ const newToken = () => crypto.randomUUID?.() ?? [...crypto.getRandomValues(new U
 let token = store.get("pc_token");
 if (!token) store.set("pc_token", (token = newToken()));
 
+// Een iPad doet zich voor als Mac, maar een Mac heeft geen aanraakscherm. Op een computer is er geen uitleg om de app te installeren.
+const ANDROID = /android/i.test(navigator.userAgent);
+const APPLE = /iphone|ipad/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let config, timer, ticker, shown = "", generation = 0, installPrompt;
 const images = new Map();
 const threads = new Map(); // laatst opgehaalde reacties per woord
@@ -143,15 +146,29 @@ function newGroup(cancel) {
 const saveLink = () => h("button", { class: "plain small", type: "button",
   onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, t("restore.share"))) }, t("restore.save"));
 
-// Op een iPhone heeft de app op het beginscherm een eigen opslag. Wie al speelt, heeft daar de herstellink nodig.
+// De browser geeft per aanbod één kans om te installeren; daarna blijft de uitleg over.
+const installButton = () => h("button", { class: "big", onclick: (e) => {
+  e.currentTarget.remove();
+  installPrompt?.prompt();
+  installPrompt = undefined;
+} }, t("device.install"));
+
+// Op een iPhone heeft de app op het beginscherm een eigen opslag. Wie al speelt, heeft daar zijn account of herstellink nodig. Op Android niet.
 const rich = (key) => t(key).split("**").map((part, i) => (i % 2 ? h("strong", {}, part) : part)); // **vet**
-const iphoneHelp = (playing, email) => (close) => section(t("iphone.title"), h("ol", { class: "guide" },
-  config.mail ? playing && !email && h("li", {}, t("iphone.account")) : playing && h("li", {}, t("iphone.copy"), h("br"), saveLink()),
-  h("li", {}, rich("iphone.safari")),
-  h("li", {}, rich("iphone.share")),
-  h("li", {}, rich("iphone.add")),
-  config.mail ? (playing || email) && h("li", {}, rich("iphone.login")) : playing && h("li", {}, rich("iphone.restore"))),
-  h("p", { class: "muted" }, t("iphone.done")), close);
+const installHelp = (playing, email) => (close) => section(t("install.title"),
+  ANDROID && installPrompt && installButton(),
+  h("ol", { class: "guide" }, ANDROID ? [
+    h("li", {}, rich("android.chrome")),
+    h("li", {}, rich("android.menu")),
+    h("li", {}, rich("android.add")),
+  ] : [
+    config.mail ? playing && !email && h("li", {}, t("iphone.account")) : playing && h("li", {}, t("iphone.copy"), h("br"), saveLink()),
+    h("li", {}, rich("iphone.safari")),
+    h("li", {}, rich("iphone.share")),
+    h("li", {}, rich("iphone.add")),
+    config.mail ? (playing || email) && h("li", {}, rich("iphone.login")) : playing && h("li", {}, rich("iphone.restore")),
+  ]),
+  h("p", { class: "muted" }, t("install.done")), close);
 
 function restorePlayer(cancel) {
   const link = field(t("restore.paste"), 200);
@@ -272,7 +289,7 @@ async function home() {
     reveal(t("home.start"), "", newGroup),
     others.length > 0 && section(t("home.open"), others.map((g) => h("div", { class: "row" },
       h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, tn("home.players", g.players))))),
-    !installed && reveal(t("iphone.button"), "plain", iphoneHelp(mine.length > 0, email), t("close")),
+    (ANDROID || APPLE) && !installed && reveal(t("install.button"), "plain", installHelp(mine.length > 0, email), t("close")),
     config.mail ? [
       email || codeFor ? accountSection(email, navigate)
         : reveal(mine.length ? t("account.save") : t("account.login"), "plain", (cancel) => accountSection(email, navigate, cancel)),
@@ -598,7 +615,7 @@ function render(id, data) {
     section(t("device.title"),
       h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
         me.push ? t("device.pushOff") : t("device.pushOn")),
-      installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, t("device.install"))));
+      ANDROID && installPrompt && installButton()));
   if (config.mail) settings.push(accountSection(me.email, async () => { shown = ""; await refresh(); }));
   const others = players.filter((p) => p.id !== me.id);
   const leave = h("button", { class: "big plain danger", onclick: () => {
@@ -650,9 +667,8 @@ function render(id, data) {
 
 async function togglePush(id, on) {
   if (on) return api(`/groups/${id}/push`, { method: "POST", json: { subscription: null } });
-  const ios = /iphone|ipad/i.test(navigator.userAgent);
   if (!("PushManager" in window) || !("serviceWorker" in navigator)) {
-    throw new Error(ios
+    throw new Error(APPLE
       ? config.mail ? t("push.iosAccount") : t("push.ios")
       : t("push.unsupported"));
   }
