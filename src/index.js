@@ -4,7 +4,7 @@ import { HttpError, fail, json, uuid, sha256, clean } from "./util.js";
 import { checkTurnstile, ipKey, limit } from "./guard.js";
 import { validSubscription } from "./push.js";
 import { notify, vapidKeys } from "./notify.js";
-import { tick, currentWord, pendingPhotos } from "./game.js";
+import { judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
 
 const ID = "([0-9a-f-]{36})";
@@ -115,6 +115,11 @@ route("POST", "/groups/:id/join", async (c, id) => {
   return json({ status }, 201);
 });
 
+// Wie de foto als fake heeft gemeld. Meldingen van verwijderde spelers tellen niet mee.
+const reportsOn = async (db, photoId) =>
+  (await db.prepare("SELECT r.player_id AS id FROM reports r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.photo_id = ?")
+    .bind(photoId).all()).results.map((r) => r.id);
+
 route("GET", "/groups/:id", async (c, id) => {
   await member(c, id);
   await tick(c.env, c.ctx, id);
@@ -133,21 +138,32 @@ route("GET", "/groups/:id", async (c, id) => {
     photos = await Promise.all(pending.map(async (p, i) => {
       const votes = (await db.prepare("SELECT player_id, up FROM votes WHERE photo_id = ?").bind(p.id).all()).results;
       const mine = votes.find((v) => v.player_id === me.id);
+      const reports = await reportsOn(db, p.id);
       return {
         id: p.id, playerId: p.player_id, created: p.created, inReview: i === 0, reviewAt: p.review_at,
         up: votes.filter((v) => v.up).length, down: votes.filter((v) => !v.up).length,
-        myVote: mine ? !!mine.up : null,
+        myVote: mine ? !!mine.up : null, reports: reports.length, myReport: reports.includes(me.id),
       };
     }));
   }
   const history = (await db.prepare(
-    `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points, p.id AS photoId,
+    `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points,
+       (SELECT id FROM photos WHERE word_id = w.id AND status = CASE w.status WHEN 'fake' THEN 'fake' ELSE 'approved' END
+        ORDER BY created DESC LIMIT 1) AS photoId,
        (SELECT COUNT(*) FROM comments WHERE word_id = w.id) AS comments
-     FROM words w LEFT JOIN photos p ON p.word_id = w.id AND p.status = 'approved'
+     FROM words w
      WHERE w.group_id = ? AND w.status != 'open' ORDER BY w.created DESC LIMIT 10`).bind(id).all()).results;
+  for (const w of history) {
+    const reports = w.photoId ? await reportsOn(db, w.photoId) : [];
+    w.reports = reports.length;
+    w.myReport = reports.includes(me.id);
+  }
   const now = Date.now();
   return json({
     now,
+    // Voor elke fotograaf gelijk: alle actieve spelers behalve één.
+    reportsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active").length - 1),
+    fakePenalty: R.FAKE_PENALTY,
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
     me: { id: me.id, isHost, push: !!me.push },
     canChoose: !open && (group.picker_id === me.id || (isHost && now - group.picker_since >= R.PICK_TIMEOUT)),
@@ -231,6 +247,24 @@ route("POST", "/groups/:id/photos/:id/vote", async (c, id, photoId) => {
     "INSERT INTO votes VALUES (?1, ?2, ?3) ON CONFLICT (photo_id, player_id) DO UPDATE SET up = ?3")
     .bind(photoId, me.id, b.up ? 1 : 0).run();
   await touch(c.env.DB, id);
+  await tick(c.env, c.ctx, id);
+  return json({ ok: true });
+});
+
+// Een fake melden staat los van stemmen, en kan ook nog nadat de foto gewonnen heeft.
+route("POST", "/groups/:id/photos/:id/report", async (c, id, photoId) => {
+  const b = await body(c.request);
+  const { me, group } = await member(c, id);
+  await tick(c.env, c.ctx, id);
+  const db = c.env.DB;
+  const photo = await db.prepare("SELECT * FROM photos WHERE id = ? AND group_id = ?").bind(photoId, id).first();
+  if (!["pending", "approved"].includes(photo?.status)) fail(409, "Deze foto is niet meer te melden.");
+  if (photo.player_id === me.id) fail(403, "Je kunt je eigen foto niet melden.");
+  if (b.fake) {
+    await db.prepare("INSERT INTO reports VALUES (?, ?) ON CONFLICT DO NOTHING").bind(photoId, me.id).run();
+    await judgeReports(c.env, c.ctx, group, photo);
+  } else await db.prepare("DELETE FROM reports WHERE photo_id = ? AND player_id = ?").bind(photoId, me.id).run();
+  await touch(db, id);
   await tick(c.env, c.ctx, id);
   return json({ ok: true });
 });

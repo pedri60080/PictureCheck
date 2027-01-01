@@ -29,7 +29,7 @@ button:disabled { opacity:.5; }
 .photo { width:100%; display:block; border-radius:10px; background:var(--line); min-height:120px; }
 .thumb { width:56px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0; }
 .votes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
-.votes button.on { background:var(--sun); color:#1d1740; }
+.votes button.on, button.small.on { background:var(--sun); color:#1d1740; }
 #camera { position:fixed; inset:0; z-index:10; background:#000; color:#fff; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
 #camera video, #camera img { flex:1; min-height:0; width:100%; object-fit:contain; }
 #camera .bar { display:flex; gap:8px; justify-content:center; align-items:center; padding:12px 0; }

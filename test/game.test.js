@@ -5,9 +5,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { pointsFor, verdict, HOUR } from "../src/rules.js";
+import { pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
 assert.deepEqual([1, 20 * 60000, 2 * HOUR, 23 * HOUR].map(pointsFor), [100, 75, 50, 25]);
+assert.deepEqual([1, 2, 6, 7, 29].map(reportsNeeded), [1, 2, 2, 3, 10]);
 assert.equal(verdict(1, 0, 1, 0), "approved");
 assert.equal(verdict(1, 0, 3, 0), null);
 assert.equal(verdict(0, 2, 3, 0), "rejected");
@@ -76,6 +77,34 @@ try {
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
+
+  // Fake melden na de winst: 2 meldingen nodig, de 100 punten vervallen en er gaan 50 af.
+  const report = (who, photo, fake = true) => call(who, "POST", `${url}/photos/${photo}/report`, { fake });
+  const state2 = async () => (await call(anna, "GET", url)).body;
+  const score = async (name) => (await state2()).players.find((p) => p.name === name).score;
+  assert.equal((await report(cas, second)).status, 403, "eigen foto");
+  assert.equal((await report(anna, first)).status, 409, "afgekeurde foto");
+  await report(anna, second);
+  await report(anna, second);
+  assert.equal((await state2()).history[0].reports, 1, "een melding per speler");
+  await report(anna, second, false);
+  await report(bob, second);
+  assert.equal(await score("Cas"), 100, "ingetrokken melding telt niet");
+  assert.equal((await report(anna, second)).status, 200);
+  assert.equal(await score("Cas"), -50);
+  assert.equal((await report(anna, second)).status, 409, "niet dubbel gestraft");
+  const faked = (await state2()).history[0];
+  assert.deepEqual([faked.status, faked.points, faked.photoId], ["fake", -50, second]);
+
+  // Fake melden tijdens de beoordeling: de volgende foto is aan de beurt.
+  await call(cas, "POST", `${url}/words`, { word: "fiets" });
+  const fake = (await call(bob, "POST", `${url}/photos`, jpeg)).body.id;
+  const real = (await call(anna, "POST", `${url}/photos`, jpeg)).body.id;
+  await report(anna, fake);
+  await report(cas, fake);
+  assert.equal(await score("Bob"), -50);
+  const left = (await state2()).photos;
+  assert.deepEqual(left.map((p) => [p.id, p.inReview]), [[real, true]]);
 
   // Reacties: ook na afloop, alleen voor leden, verwijderen door de schrijver of de spelleider.
   const talk = `${url}/words/${done.history[0].id}/comments`;
