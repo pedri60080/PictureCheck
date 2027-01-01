@@ -1,4 +1,4 @@
-// Inloggen met een code per e-mail, tegen de gebouwde server en een nagemaakte mailserver.
+// Inloggen met een wachtwoord en met een code per e-mail, tegen de gebouwde server en een nagemaakte mailserver.
 import assert from "node:assert";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -45,7 +45,9 @@ const call = async (token, method, path, data, ip = "1.1.1.1", lang = "nl") => {
   return { status: res.status, body: await res.json() };
 };
 const ask = (token, email, ip, lang) => call(token, "POST", "/login", { email }, ip, lang);
-const verify = (token, email, code) => call(token, "POST", "/login/verify", { email, code });
+const secret = "een goed wachtwoord";
+const verify = (token, email, code, password = secret) => call(token, "POST", "/login/verify", { email, code, password });
+const login = (token, email, password = secret, ip = randomUUID()) => call(token, "POST", "/login/password", { email, password }, ip);
 const lastCode = () => mails.at(-1).subject.match(/\d{6}/)[0];
 const signIn = async (token, email) => {
   assert.equal((await ask(token, email, randomUUID())).status, 200);
@@ -79,6 +81,8 @@ try {
   assert.equal((await verify(tablet, "anna@example.com", code)).status, 400, "de code hoort bij het toestel");
   assert.equal((await verify(phone, "anna@example.com", wrong)).status, 400);
   assert.equal((await call(phone, "GET", "/me")).body.email, null);
+  for (let i = 0; i < 6; i++) assert.equal((await verify(phone, "anna@example.com", code, "1234567")).status, 400, "te kort, maar kost geen poging");
+  assert.equal((await login(phone, "anna@example.com")).status, 400, "nog geen account");
   const both = await Promise.all([1, 2].map(() => verify(phone, "anna@example.com", ` ${code.slice(0, 3)} ${code.slice(3)}`)));
   assert.deepEqual(both.map((r) => r.status).sort()[0], 200);
   assert.equal(both.filter((r) => r.status === 200).length, 1, "een code werkt een keer");
@@ -108,6 +112,23 @@ try {
   assert.deepEqual([merged.me.id, merged.me.isHost, merged.players.map((p) => p.name).sort()], [mine.me.id, true, ["Anna", "Bob"]]);
   assert.equal((await call(tablet, "GET", other)).body.me.isHost, true);
 
+  // Met het wachtwoord kom je overal binnen zonder code. Een nieuw wachtwoord logt de andere toestellen uit.
+  const sent = mails.length, [laptop, thief] = [randomUUID(), randomUUID()];
+  assert.equal((await login(laptop, "anna@example.com", "Een goed wachtwoord")).status, 400, "hoofdletters tellen");
+  assert.equal((await login(laptop, " ANNA@example.com ")).status, 200);
+  assert.deepEqual([(await call(laptop, "GET", "/me")).body.email, (await names(laptop)).length, mails.length], ["anna@example.com", 2, sent]);
+  await call(laptop, "POST", "/logout", {});
+  assert.equal((await call(laptop, "GET", "/me")).body.email, null);
+  db.prepare("UPDATE codes SET sent = sent - 61000").run();
+  assert.equal((await ask(laptop, "anna@example.com", "6.6.6.6")).status, 200);
+  assert.equal((await verify(laptop, "anna@example.com", lastCode(), "iets heel anders")).status, 200);
+  assert.deepEqual([(await call(phone, "GET", "/me")).body.email, (await call(laptop, "GET", "/me")).body.email], [null, "anna@example.com"]);
+  assert.equal((await login(phone, "anna@example.com")).status, 400, "het oude wachtwoord werkt niet meer");
+  for (const token of [phone, tablet]) assert.equal((await login(token, "anna@example.com", "iets heel anders")).status, 200);
+  assert.ok(!JSON.stringify(db.prepare("SELECT * FROM passwords").all()).includes("iets heel anders"));
+  for (let i = 0; i < 35; i++) await login(thief, "druk@example.com", "raden maar");
+  assert.equal((await login(thief, "druk@example.com", "raden maar")).status, 429);
+
   // Uitloggen: dit toestel kan nergens meer bij, het andere wel.
   const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/tablet", keys: { p256dh: Buffer.alloc(65).toString("base64url"), auth: Buffer.alloc(16).toString("base64url") } };
   await call(tablet, "POST", `${g}/push`, { subscription });
@@ -134,7 +155,7 @@ try {
   const rest = (await call(friend, "GET", g)).body;
   assert.deepEqual([rest.me.isHost, rest.players.map((p) => p.name)], [true, ["Bob"]]);
   assert.equal((await call(phone, "GET", `${other}/invite`)).status, 404);
-  const dump = ["accounts", "sessions", "codes", "players", "names"].map((table) => JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all())).join();
+  const dump = ["accounts", "sessions", "codes", "players", "names", "passwords"].map((table) => JSON.stringify(db.prepare(`SELECT * FROM ${table}`).all())).join();
   assert.ok(!dump.includes("anna@example.com") && !dump.includes('"Anna"'), "niets meer te vinden");
   db.close();
   console.log("account: ok");

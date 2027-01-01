@@ -80,5 +80,8 @@
   "error.codeWrong": "Este código no es correcto.",
   "error.codeExpired": "Este código ha caducado o se ha probado demasiadas veces. Pide uno nuevo.",
   "mail.subject": "{{code}} es tu código de PictureCheck",
-  "mail.text": "Tu código de PictureCheck es {{code}}.\n\nEscríbelo en el dispositivo donde lo pediste. El código vale 10 minutos. No lo compartas con nadie.\n\n¿No has pedido ningún código? Entonces no tienes que hacer nada.\n"
+  "mail.text": "Tu código de PictureCheck es {{code}}.\n\nEscríbelo en el dispositivo donde lo pediste. El código vale 10 minutos. No lo compartas con nadie.\n\n¿No has pedido ningún código? Entonces no tienes que hacer nada.\n",
+  "error.passwordWrong": "El correo o la contraseña no son correctos. ¿Aún no tienes contraseña? Pide un código.",
+  "error.passwordShort": "Elige una contraseña de al menos {{min}} caracteres.",
+  "error.passwordLimit": "Hoy ha habido demasiados intentos de inicio de sesión. Pide un código o inténtalo mañana."
 }

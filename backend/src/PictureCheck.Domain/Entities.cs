@@ -151,6 +151,12 @@ public sealed class Account
     public long Created { get; init; }
 }
 
+public sealed class AccountPassword
+{
+    public required string AccountId { get; init; }
+    public required string Hash { get; init; }
+}
+
 public sealed class Session
 {
     public required string TokenHash { get; init; }

@@ -41,6 +41,10 @@ public static class Rules
     public const int JoinPerIp = 20;
     public const int PhotosPerPlayer = 60;
     public const int CommentsPerPlayer = 200;
+    public const int MinPassword = 8; // tekens
+    public const int MaxPassword = 200;
+    public const int PasswordPerIp = 50; // pogingen per dag
+    public const int PasswordPerAddress = 30;
     public const int MailPerIp = 20;
     public const int MailPerAddress = 10;
     public const int MailGlobal = 90; // gratis bij Resend: 100 mails per dag

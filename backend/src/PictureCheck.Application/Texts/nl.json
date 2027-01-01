@@ -80,5 +80,8 @@
   "error.codeWrong": "Deze code klopt niet.",
   "error.codeExpired": "Deze code is verlopen of te vaak geprobeerd. Vraag een nieuwe aan.",
   "mail.subject": "{{code}} is je code voor PictureCheck",
-  "mail.text": "Je code voor PictureCheck is {{code}}.\n\nVul hem in op het toestel waar je hem aanvroeg. De code werkt 10 minuten. Deel hem met niemand.\n\nHeb je geen code aangevraagd? Dan hoef je niets te doen.\n"
+  "mail.text": "Je code voor PictureCheck is {{code}}.\n\nVul hem in op het toestel waar je hem aanvroeg. De code werkt 10 minuten. Deel hem met niemand.\n\nHeb je geen code aangevraagd? Dan hoef je niets te doen.\n",
+  "error.passwordWrong": "E-mailadres of wachtwoord klopt niet. Nog geen wachtwoord? Vraag dan een code aan.",
+  "error.passwordShort": "Kies een wachtwoord van minstens {{min}} tekens.",
+  "error.passwordLimit": "Er is vandaag te vaak geprobeerd in te loggen. Vraag een code aan of probeer het morgen."
 }
