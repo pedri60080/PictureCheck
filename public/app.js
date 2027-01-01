@@ -139,20 +139,46 @@ function restorePlayer(cancel) {
     }, link), cancel);
 }
 
+const steps = () => h("ol", { class: "steps" }, [
+  ["💡", "Kies een woord", "Een pen? Makkelijk. Een zwarte zwaan? Succes!"],
+  ["📸", "Maak de foto", "Zoek het op en steek je pink in beeld. Zo ziet iedereen dat de foto echt van jou is."],
+  ["👍", "Laat de groep stemmen", "Genoeg duimen omhoog? Dan win jij de punten en kies jij het volgende woord."],
+].map(([icon, title, text]) => h("li", {}, h("span", { class: "icon", "aria-hidden": "true" }, icon), h("h3", {}, title), h("p", {}, text))));
+
+// De voorpagina: je eigen groepen bovenaan, daaronder het spel in het kort.
 async function home() {
   const gen = generation;
   const [mine, open] = await Promise.all([api("/mine"), api("/public")]);
   if (gen !== generation) return;
   const others = open.filter((g) => !mine.some((m) => m.id === g.id));
-  app.replaceChildren(
-    mine.length ? section("Mijn groepen", mine.map((g) => h("div", { class: "row" },
-      h("a", { href: `#/g/${g.id}` }, g.name), g.status === "pending" && h("span", { class: "muted" }, "wacht op akkoord")))) : "",
-    reveal("Nieuwe groep", "", newGroup),
-    section("Open groepen", others.length
-      ? others.map((g) => h("div", { class: "row" }, h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, `${g.players} spelers`)))
-      : h("p", { class: "muted" }, "Er zijn nog geen open groepen.")),
+  app.replaceChildren(h("div", { class: "home" },
+    mine.length > 0 && section("Mijn groepen", mine.map((g) => h("div", { class: "row" },
+      h("a", { href: `#/g/${g.id}` }, g.name), g.status === "pending" && h("span", { class: "muted" }, "wacht op akkoord")))),
+    h("div", { class: "promo" },
+      h("div", {},
+        h("h1", {}, "Zie het. Schiet het.", h("br"), "Pink erbij!"),
+        h("p", {}, "Het fotospel voor vrienden, familie en collega's. Eén woord, en de jacht is open."),
+        reveal("Start een groep", "sun", newGroup),
+        h("p", { class: "small" }, "Gratis, zonder account en zonder app store.")),
+      h("figure", {},
+        h("img", { src: "/voorbeeld.svg", alt: "Voorbeeld: een foto van een zwarte zwaan met een pink in beeld", width: 400, height: 260 }),
+        h("figcaption", {}, h("strong", {}, "Zwarte zwaan"), h("span", {}, "👍 4"), h("span", { class: "points" }, "+41")))),
+    h("h2", {}, "Zo werkt het"),
+    steps(),
+    h("section", { class: "gamble" },
+      h("h2", {}, "Insturen of pokeren? 🃏"),
+      h("p", {}, "Hoe langer een woord openstaat, hoe meer je foto waard is. Bewaar hem dus gerust nog even. Maar stuurt een ander eerder een goede foto in, dan heb jij niets."),
+      h("div", { class: "bars", role: "img", "aria-label": "Direct 1 punt, na 6 uur 20, na 12 uur 33, na 20 uur 50 punten" },
+        [["a", 1, "direct"], ["b", 20, "6 uur"], ["c", 33, "12 uur"], ["d", 50, "20 uur"]].map(([size, points, label]) =>
+          h("div", {}, h("strong", {}, `${points}`), h("span", { class: `bar ${size}` }), h("span", { class: "muted" }, label))))),
+    h("div", { class: "facts" },
+      section("Kies slim 🎯", h("p", {}, "Haalt iemand jouw woord, dan krijg jij de helft van de punten. Lukt het niemand, dan kost het je er 10.")),
+      section("Vals spelen? 🚩", h("p", {}, "Meld een foto als fake. Vindt de groep dat ook, dan kost dat de maker punten."))),
+    reveal("Start een groep", "", newGroup),
+    others.length > 0 && section("Of doe mee met een open groep", others.map((g) => h("div", { class: "row" },
+      h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, `${g.players} ${g.players === 1 ? "speler" : "spelers"}`)))),
     reveal("Herstellen", "plain", restorePlayer),
-  );
+  ));
 }
 const scripts = new Map();
 function loadScript(src) {
