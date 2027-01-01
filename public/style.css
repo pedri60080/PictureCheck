@@ -25,7 +25,7 @@ button:disabled { opacity:.5; }
 .row:first-of-type { border-top:0; }
 .row > :first-child { min-width:0; overflow-wrap:anywhere; }
 .row a { color:var(--text); font-weight:600; text-decoration:none; flex:1; }
-.actions { display:flex; gap:8px; flex-shrink:0; flex-wrap:wrap; }
+.actions { display:flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap; }
 .photo { width:100%; display:block; border-radius:10px; background:var(--line); min-height:120px; }
 .thumb { width:56px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0; }
 .votes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
@@ -36,3 +36,6 @@ button:disabled { opacity:.5; }
 #camera p { text-align:center; }
 .shutter { width:76px; height:76px; border-radius:50%; background:#fff; border:6px solid var(--sun); }
 #toast { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:20; background:#1d1740; color:#fff; padding:12px; border-radius:10px; text-align:center; }
+.comment { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.comment p { min-width:0; }
+.thread + .row { margin-top:8px; }

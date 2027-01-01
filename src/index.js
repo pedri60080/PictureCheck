@@ -126,8 +126,9 @@ route("GET", "/groups/:id", async (c, id) => {
     .bind(id).all()).results;
   const word = await currentWord(db, id);
   const open = word?.status === "open";
-  let photos = [];
+  let photos = [], comments = 0;
   if (open) {
+    comments = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE word_id = ?").bind(word.id).first()).n;
     const pending = await pendingPhotos(db, word.id);
     photos = await Promise.all(pending.map(async (p, i) => {
       const votes = (await db.prepare("SELECT player_id, up FROM votes WHERE photo_id = ?").bind(p.id).all()).results;
@@ -140,7 +141,8 @@ route("GET", "/groups/:id", async (c, id) => {
     }));
   }
   const history = (await db.prepare(
-    `SELECT w.word, w.status, w.winner_id AS winnerId, w.points, p.id AS photoId
+    `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points, p.id AS photoId,
+       (SELECT COUNT(*) FROM comments WHERE word_id = w.id) AS comments
      FROM words w LEFT JOIN photos p ON p.word_id = w.id AND p.status = 'approved'
      WHERE w.group_id = ? AND w.status != 'open' ORDER BY w.created DESC LIMIT 10`).bind(id).all()).results;
   const now = Date.now();
@@ -149,7 +151,7 @@ route("GET", "/groups/:id", async (c, id) => {
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
     me: { id: me.id, isHost, push: !!me.push },
     canChoose: !open && (group.picker_id === me.id || (isHost && now - group.picker_since >= R.PICK_TIMEOUT)),
-    word: open ? { word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
+    word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
       canSubmit: word.chosen_by !== me.id && now < word.expires && !photos.some((p) => p.playerId === me.id) } : null,
     players: players.filter((p) => p.status === "active"),
     requests: isHost ? players.filter((p) => p.status === "pending") : [],
@@ -230,6 +232,49 @@ route("POST", "/groups/:id/photos/:id/vote", async (c, id, photoId) => {
     .bind(photoId, me.id, b.up ? 1 : 0).run();
   await touch(c.env.DB, id);
   await tick(c.env, c.ctx, id);
+  return json({ ok: true });
+});
+
+// Reacties horen bij een woord en blijven staan als de ronde voorbij is.
+async function wordIn(c, groupId, wordId) {
+  const word = await c.env.DB.prepare("SELECT * FROM words WHERE id = ? AND group_id = ?").bind(wordId, groupId).first();
+  return word ?? fail(404, "Dit woord bestaat niet (meer).");
+}
+
+route("GET", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
+  await member(c, id);
+  await wordIn(c, id, wordId);
+  const { results } = await c.env.DB.prepare(
+    `SELECT c.id, c.text, c.created, c.player_id AS playerId, p.name FROM comments c JOIN players p ON p.id = c.player_id
+     WHERE c.word_id = ? ORDER BY c.created DESC, c.rowid DESC LIMIT 100`).bind(wordId).all();
+  return json(results.reverse());
+});
+
+route("POST", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
+  const b = await body(c.request);
+  const { me, group } = await member(c, id);
+  const word = await wordIn(c, id, wordId);
+  const text = clean(b.text, R.MAX_COMMENT, "een reactie");
+  const db = c.env.DB;
+  await limit(db, `comment:${me.id}`, R.LIMITS.commentsPerPlayer, "Je hebt vandaag te veel reacties geplaatst.");
+  const commentId = uuid();
+  await db.prepare("INSERT INTO comments (id, group_id, word_id, player_id, text, created) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(commentId, id, wordId, me.id, text, Date.now()).run();
+  await touch(db, id);
+  // Alleen wie bij dit woord betrokken is krijgt een melding, niet de hele groep.
+  const { results } = await db.prepare("SELECT DISTINCT player_id FROM comments WHERE word_id = ?").bind(wordId).all();
+  const involved = new Set([word.chosen_by, word.winner_id, ...results.map((r) => r.player_id)]);
+  involved.delete(me.id);
+  c.ctx.waitUntil(notify(c.env, group, { only: [...involved] }, `${me.name} over "${word.word}": ${text}`, `${wordId}:reacties`));
+  return json({ id: commentId }, 201);
+});
+
+route("DELETE", "/groups/:id/comments/:id", async (c, id, commentId) => {
+  const { me, group } = await member(c, id);
+  const comment = await c.env.DB.prepare("SELECT player_id FROM comments WHERE id = ? AND group_id = ?").bind(commentId, id).first();
+  if (!comment) fail(404, "Deze reactie bestaat niet (meer).");
+  if (comment.player_id !== me.id && group.host_id !== me.id) fail(403, "Je kunt alleen je eigen reacties verwijderen.");
+  await c.env.DB.prepare("DELETE FROM comments WHERE id = ?").bind(commentId).run();
   return json({ ok: true });
 });
 

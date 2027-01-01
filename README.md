@@ -8,6 +8,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 - Alleen de winnaar van een woord krijgt punten, op basis van het moment van de foto: binnen 15 min 100, 1 uur 75, 6 uur 50, 24 uur 25.
 - De snelste foto wordt eerst beoordeeld. 2 duimpjes omhoog is genoeg (bij 2 of 3 spelers: 1). Na 2 uur beslist de meerderheid; zonder stemmen is de foto goedgekeurd.
 - Wie het woord koos, speelt die ronde niet mee.
+- Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De schrijver en de spelleider kunnen een reactie verwijderen.
 - Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
 
 De getallen staan in `src/rules.js`.
@@ -45,7 +46,7 @@ Camera, meldingen en installeren werken alleen via **https** (of `localhost`). Z
 
 ## Misbruikbeperking
 
-Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, foto's tot 800 kB, lege groepen na 48 uur weg, foto's na 30 dagen gewist.
+Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, foto's tot 800 kB, lege groepen na 48 uur weg, foto's na 30 dagen gewist.
 
 ## Bekende grenzen
 
