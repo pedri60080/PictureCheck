@@ -1,0 +1,6 @@
+# Paden die de Docker-image bepalen.
+docker/Dockerfile
+package.json
+public
+src
+server

@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
+    "start": "node server/index.js",
     "deploy": "wrangler deploy",
-    "test": "node test/push.test.js && node test/game.test.js"
+    "test": "node test/push.test.js && node test/game.test.js && node test/game.test.js node"
   },
   "devDependencies": {
     "http_ece": "^1.2.3",

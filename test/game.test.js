@@ -1,7 +1,9 @@
-// Speelt een ronde tegen een draaiende server (npm run dev), of start er zelf een.
+// Speelt een ronde tegen de Cloudflare-versie, of met het argument "node" tegen de Docker-versie.
 import assert from "node:assert";
 import { spawn } from "node:child_process";
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { pointsFor, verdict, HOUR } from "../src/rules.js";
 
@@ -12,9 +14,12 @@ assert.equal(verdict(0, 2, 3, 0), "rejected");
 assert.equal(verdict(0, 0, 3, 2 * HOUR), "approved");
 assert.equal(verdict(0, 1, 3, 2 * HOUR), "rejected");
 
-const state = ".wrangler/test";
-rmSync(state, { recursive: true, force: true });
-const server = spawn("npx", ["wrangler", "dev", "--port", "8799", "--persist-to", state, "--test-scheduled"], { stdio: "ignore", detached: true });
+const onNode = process.argv[2] === "node";
+const state = onNode ? mkdtempSync(join(tmpdir(), "picturecheck-")) : ".wrangler/test";
+if (!onNode) rmSync(state, { recursive: true, force: true });
+const server = onNode
+  ? spawn("node", ["server/index.js"], { stdio: "inherit", detached: true, env: { ...process.env, PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9" } })
+  : spawn("npx", ["wrangler", "dev", "--port", "8799", "--persist-to", state, "--test-scheduled"], { stdio: "ignore", detached: true });
 const base = "http://127.0.0.1:8799";
 
 async function call(token, method, path, data, ip = "1.2.3.4") {
@@ -75,10 +80,17 @@ try {
   for (let i = 0; i < 4; i++) codes.push((await call(anna, "POST", "/groups", { name: "x", player: "A" }, "9.9.9.9")).status);
   assert.deepEqual(codes, [201, 201, 201, 429]);
 
-  assert.equal((await fetch(`${base}/__scheduled?cron=*`)).status, 200);
+  if (onNode) {
+    assert.deepEqual((await call(anna, "GET", "/deploy-version")).body, { version: "v9.9.9" });
+    assert.equal((await call(bob, "POST", `${url}/photos`, new Uint8Array(900_000))).status, 413);
+    const page = await fetch(base);
+    assert.match(page.headers.get("content-security-policy"), /default-src 'self'/);
+    assert.equal((await fetch(`${base}/_headers`)).status, 404);
+  } else assert.equal((await fetch(`${base}/__scheduled?cron=*`)).status, 200);
   assert.equal((await call(anna, "DELETE", url)).status, 200);
   assert.equal((await call(anna, "GET", `${url}/invite`)).status, 404);
-  console.log("spel: ok");
+  console.log(`spel (${onNode ? "node" : "cloudflare"}): ok`);
 } finally {
   process.kill(-server.pid);
+  if (onNode) rmSync(state, { recursive: true, force: true });
 }
