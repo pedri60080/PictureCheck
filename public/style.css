@@ -118,12 +118,17 @@ button.sun { margin:0; padding:16px; background:#ffd23f; color:#1d1740; font-siz
 .steps h3 { margin:0; font-size:18px; }
 .steps h3::before { content:counter(step) ". "; color:var(--accent); }
 .steps p { margin:4px 0 0; }
-.gamble h2, .facts h2 { font-size:18px; }
-.bars { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:16px; text-align:center; }
+.rules { padding:4px 16px; }
+.rules details + details { border-top:1px solid var(--line); }
+.rules summary { display:flex; justify-content:space-between; gap:12px; padding:13px 0; font-weight:600; cursor:pointer; list-style:none; }
+.rules summary::-webkit-details-marker { display:none; }
+.rules summary::after { content:"+"; color:var(--accent); font-size:20px; line-height:1.2; }
+.rules details[open] summary::after { content:"−"; }
+.rules p { margin:0 0 14px; }
+.bars { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:16px; text-align:center; }
 .bars > div { display:flex; flex-direction:column; justify-content:flex-end; height:150px; }
 .bar { border-radius:8px 8px 0 0; background:var(--accent); }
 .bar.a { height:3px; } .bar.b { height:40px; } .bar.c { height:66px; } .bar.d { height:100px; background:var(--sun); }
-.facts { display:grid; gap:0 12px; }
 .night { margin:0 4px 12px; text-align:center; }
 .champion { text-align:center; border-color:var(--sun); }
 @media (min-width:700px) {
@@ -131,7 +136,6 @@ button.sun { margin:0; padding:16px; background:#ffd23f; color:#1d1740; font-siz
   .promo h1 { font-size:38px; }
   .steps { grid-template-columns:repeat(3, 1fr); }
   .steps li { padding:76px 16px 16px; }
-  .facts { grid-template-columns:1fr 1fr; }
 }
 button.danger { color:#d0264f; }
 @media (prefers-color-scheme: dark) { button.danger { color:#ff7d99; } }
