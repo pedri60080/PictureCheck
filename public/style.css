@@ -30,6 +30,10 @@ button:disabled { opacity:.5; }
 .photo { display:block; max-width:100%; max-height:240px; min-height:120px; margin:0 auto; border-radius:10px; background:var(--line); }
 .thumb { width:72px; height:72px; object-fit:cover; border-radius:8px; flex-shrink:0; }
 .votes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
+.ballot { margin-top:8px; flex-basis:100%; }
+.ballot button { margin-top:4px; }
+.fakes { margin-top:8px; }
+.ballot p { margin:4px 0; }
 .votes button.on, button.small.on { background:var(--sun); color:#1d1740; }
 #camera { position:fixed; inset:0; z-index:10; background:#000; color:#fff; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
 #camera video, #camera img { flex:1; min-height:0; width:100%; object-fit:contain; }

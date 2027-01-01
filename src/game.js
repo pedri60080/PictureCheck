@@ -17,10 +17,15 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
     if (!group) return;
     const word = await currentWord(db, groupId);
     if (!word || word.status !== "open") return;
-    const [photo] = await pendingPhotos(db, word.id);
+    const pending = await pendingPhotos(db, word.id);
+    // Vertrekt er een speler, dan kunnen de meldingen en stemmen die er al liggen ineens genoeg zijn.
+    let faked = false;
+    for (const p of pending) faked = await judgeReports(env, ctx, group, p) || faked;
+    if (faked) continue;
+    const [photo] = pending;
 
     if (!photo) {
-      if (now < word.expires) return;
+      if (now < word.expires) return judgeRefusals(env, ctx, group, word);
       // Straf voor de kiezer, maar niet als er niemand was om het woord te raden.
       const tooHard = `EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'open')
         AND NOT EXISTS (SELECT 1 FROM photos WHERE word_id = ?1 AND status = 'pending')
@@ -100,7 +105,7 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
 }
 
 // Genoeg afkeuringen: het woord vervalt zonder punten of straf en iedereen mag een nieuw woord kiezen.
-export async function judgeRefusals(env, ctx, group, word) {
+async function judgeRefusals(env, ctx, group, word) {
   const db = env.DB;
   const tally = await db.prepare(
     `SELECT
@@ -118,7 +123,7 @@ export async function judgeRefusals(env, ctx, group, word) {
     ctx.waitUntil(notify(env, group, {}, `"${word.word}" is afgekeurd. Iedereen mag een nieuw woord kiezen: de eerste wint.`));
 }
 
-// Telt de meldingen en geeft minpunten zodra het er genoeg zijn. Punten die de foto al opleverde vervallen ook.
+// Telt de meldingen en geeft minpunten zodra het er genoeg zijn (dan is het antwoord true). Punten die de foto al opleverde vervallen ook.
 export async function judgeReports(env, ctx, group, photo) {
   const db = env.DB;
   const tally = await db.prepare(
@@ -151,4 +156,5 @@ export async function judgeReports(env, ctx, group, photo) {
   const faker = await db.prepare("SELECT name FROM players WHERE id = ?").bind(photo.player_id).first();
   ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, `De foto van ${faker.name} bij "${word.word}" is fake: ${penalty} strafpunten.`));
   ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Je foto van "${word.word}" is als fake gemeld: ${penalty} strafpunten${won ? ", en de punten van de foto vervallen" : ""}.`));
+  return true;
 }
