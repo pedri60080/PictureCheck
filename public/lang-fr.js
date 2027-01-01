@@ -18,6 +18,7 @@ export default {
   "photo.caption": "« {{word}} » par {{name}}",
   "photo.yours": "Ta photo",
   "photo.of": "Photo de {{name}}",
+  "viewer.back": "Retour",
   "viewer.out": "Dézoomer",
   "viewer.in": "Zoomer",
 
@@ -113,7 +114,6 @@ export default {
   "alone": "Il n'y a encore que toi dans ce groupe.",
 
   "votes.withdraw": "Retirer mon vote",
-  "votes.silent": "Pas encore voté :",
   "votes.reportedBy": "Signalé par",
   "votes.refusedBy": "Refusé par",
   "votes.who": "Qui a voté quoi ? {{up}} pour, {{down}} contre",
