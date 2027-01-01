@@ -180,9 +180,9 @@ function render(id, data) {
   const { group, me, word, players, photos, requests, history } = data;
   const nameOf = (pid) => players.find((p) => p.id === pid)?.name ?? "Oud-speler";
   const act = (path, options) => run(async () => { await api(`/groups/${id}${path}`, options); shown = ""; await refresh(); });
-  const sendPhoto = (blob) => act("/photos", { method: "POST", photo: blob });
+  const sendPhoto = (blob, hold) => act(`/photos${hold ? "?hold=1" : ""}`, { method: "POST", photo: blob });
   const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
-    picker.files[0] && run(async () => sendPhoto(await fileToJpeg(picker.files[0]))) });
+    picker.files[0] && run(async () => openCamera(word.word, sendPhoto, await fileToJpeg(picker.files[0]))) });
   const reportButton = (photo, maker, reports, mine, won) => h("button", {
     class: `small ${mine ? "on" : "plain"}`, "aria-pressed": String(mine),
     onclick: () => {
@@ -222,9 +222,18 @@ function render(id, data) {
       h("p", { class: "muted center" }, `Gekozen door ${nameOf(word.chosenBy)}`),
       h("p", { class: "word" }, word.word),
       h("p", { class: "muted center" }, left > 0 ? `Nog ${duration(left)}` : "De tijd is om, de foto's worden nog beoordeeld"),
+      left > 0 && h("p", { class: "center" }, h("strong", {}, `Nu ${word.points} ${word.points === 1 ? "punt" : "punten"}`),
+        word.next && `, over ${duration(word.next.at - data.now)} ${word.next.points}`),
       word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
       word.chosenBy === me.id && h("p", { class: "muted center" }, "Jouw woord: de anderen zijn aan zet.")));
+    if (word.held) parts.push(section("🃏 Je pokert",
+      image(id, word.held, "photo"),
+      h("p", { class: "muted" }, "Alleen jij ziet deze foto. Later insturen levert meer punten op, maar wint een ander eerder of is de tijd om, dan krijg je niets."),
+      left > 0 && h("button", { class: "big", onclick: () => act(`/photos/${word.held}/submit`, { method: "POST" }) }, "Nu insturen"),
+      h("button", { class: "big plain", onclick: () => {
+        if (confirm("Deze foto weggooien? Je kunt daarna een nieuwe maken.")) act(`/photos/${word.held}`, { method: "DELETE" });
+      } }, "Weggooien")));
   } else if (data.canChoose) {
     const input = field("Bijvoorbeeld: zwaan", 40);
     parts.push(section("Jij mag het woord kiezen", form("Start", async () => {
@@ -242,7 +251,7 @@ function render(id, data) {
     const vote = (up) => act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
     parts.push(section(own ? "Jouw foto" : `Foto van ${nameOf(p.playerId)}`,
       image(id, p.id, "photo"),
-      !p.inReview ? h("p", { class: "muted" }, "In de wachtrij achter een snellere foto.")
+      !p.inReview ? h("p", { class: "muted" }, "In de wachtrij achter een eerdere foto.")
         : [h("p", { class: "muted" }, "Zie je het woord én een pink? Zonder stemmen beslist de tijd: na 2 uur goedgekeurd."),
           own ? h("p", {}, `👍 ${p.up}   👎 ${p.down}`)
             : h("div", { class: "votes" },

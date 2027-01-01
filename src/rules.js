@@ -29,11 +29,19 @@ export const LIMITS = {
   commentsPerPlayer: 200,
 };
 
-export function pointsFor(elapsed) {
-  if (elapsed <= 15 * MINUTE) return 100;
-  if (elapsed <= HOUR) return 75;
-  if (elapsed <= 6 * HOUR) return 50;
-  return 25;
+// Hoe langer een woord openstaat, hoe moeilijker het blijkbaar is en hoe meer het oplevert.
+// De punten lopen per kwartier exponentieel op: 1 in het eerste kwartier, 100 in het laatste half uur.
+export const MAX_POINTS = 100;
+const STEP = 15 * MINUTE;
+const LAST_STEP = WORD_LIFETIME / STEP - 2; // vanaf hier het maximum
+export const pointsFor = (elapsed) => Math.round(MAX_POINTS ** Math.min(1, Math.floor(elapsed / STEP) / LAST_STEP));
+// Wanneer de punten weer stijgen en naar hoeveel, of null op het maximum.
+export function nextPoints(elapsed) {
+  const now = pointsFor(elapsed);
+  if (now >= MAX_POINTS) return null;
+  let i = Math.floor(elapsed / STEP) + 1;
+  while (pointsFor(i * STEP) === now) i++;
+  return { after: i * STEP, points: pointsFor(i * STEP) };
 }
 
 // voters = aantal actieve spelers behalve de fotograaf

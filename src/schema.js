@@ -16,6 +16,8 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word_id TEXT NOT NULL,
      player_id TEXT NOT NULL, created INTEGER NOT NULL, review_at INTEGER, status TEXT NOT NULL)`,
   `CREATE UNIQUE INDEX IF NOT EXISTS photos_one_pending ON photos (word_id, player_id) WHERE status = 'pending'`,
+  // 'held' is een foto waarmee iemand pokert: bewaard, maar nog niet ingestuurd.
+  `CREATE UNIQUE INDEX IF NOT EXISTS photos_one_active ON photos (word_id, player_id) WHERE status IN ('pending', 'held')`,
   `CREATE INDEX IF NOT EXISTS photos_word ON photos (word_id, created)`,
   `CREATE TABLE IF NOT EXISTS votes (photo_id TEXT NOT NULL, player_id TEXT NOT NULL, up INTEGER NOT NULL,
      PRIMARY KEY (photo_id, player_id))`,

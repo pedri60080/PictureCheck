@@ -18,8 +18,9 @@ export async function fileToJpeg(file) {
   return toJpeg(bitmap, bitmap.width, bitmap.height);
 }
 
-export async function openCamera(word, send) {
-  let stream, blob, url, facing = "environment";
+// Met een al gekozen foto (testfase) begint dit meteen bij de controle.
+export async function openCamera(word, send, chosen) {
+  let stream, url, facing = "environment";
   const video = h("video", { autoplay: true, playsinline: true });
   video.muted = true;
   const preview = h("img", { alt: "Jouw foto", hidden: true });
@@ -53,20 +54,27 @@ export async function openCamera(word, send) {
 
   async function shoot() {
     if (!video.videoWidth) return;
-    blob = await toJpeg(video, video.videoWidth, video.videoHeight);
+    const blob = await toJpeg(video, video.videoWidth, video.videoHeight);
     stop();
+    review(blob);
+  }
+
+  function review(blob) {
+    if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(blob);
     preview.src = url;
     preview.hidden = false;
     video.hidden = true;
-    const submit = h("button", { onclick: async () => {
-      submit.disabled = true;
-      if (await send(blob)) close(); else submit.disabled = false;
-    } }, "Insturen");
-    bar.replaceChildren(h("button", { class: "plain", onclick: start }, "Opnieuw"), submit);
+    const sendButton = (label, hold) => h("button", { onclick: async () => {
+      const buttons = [...bar.children];
+      buttons.forEach((b) => (b.disabled = true));
+      if (await send(blob, hold)) close(); else buttons.forEach((b) => (b.disabled = false));
+    } }, label);
+    bar.replaceChildren(chosen ? h("button", { class: "plain", onclick: close }, "Sluiten") : h("button", { class: "plain", onclick: start }, "Opnieuw"),
+      sendButton("🃏 Pokeren", true), sendButton("Insturen", false));
   }
 
   addEventListener("hashchange", close);
   document.body.append(root);
-  await start();
+  if (chosen) review(chosen); else await start();
 }

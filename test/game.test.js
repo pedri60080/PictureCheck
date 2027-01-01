@@ -6,9 +6,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
+import { nextPoints, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
-assert.deepEqual([1, 20 * 60000, 2 * HOUR, 23 * HOUR].map(pointsFor), [100, 75, 50, 25]);
+assert.deepEqual([0, 0.24, 6, 12, 18, 23.4, 23.5, 23.9, 25].map((hours) => pointsFor(hours * HOUR)), [1, 1, 3, 11, 34, 95, 100, 100, 100]);
+assert.deepEqual(nextPoints(23.3 * HOUR), { after: 23.5 * HOUR, points: 100 });
+assert.equal(nextPoints(23.5 * HOUR), null);
+assert.equal(nextPoints(0).points, 2);
 assert.deepEqual([1, 2, 6, 7, 29].map(reportsNeeded), [1, 2, 2, 3, 10]);
 assert.equal(verdict(1, 0, 1, 0), "approved");
 assert.equal(verdict(1, 0, 3, 0), null);
@@ -74,7 +77,7 @@ try {
   await call(bob, "POST", `${url}/photos/${second}/vote`, { up: true });
   const done = (await call(cas, "GET", url)).body;
   assert.equal(done.players[0].name, "Cas");
-  assert.equal(done.players[0].score, 100);
+  assert.equal(done.players[0].score, 1);
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
@@ -87,7 +90,7 @@ try {
     db.close();
   }
 
-  // Fake melden na de winst: 2 meldingen nodig, de 100 punten vervallen en er gaan 50 af.
+  // Fake melden na de winst: 2 meldingen nodig, het punt vervalt en er gaan 50 af.
   const report = (who, photo, fake = true) => call(who, "POST", `${url}/photos/${photo}/report`, { fake });
   const state2 = async () => (await call(anna, "GET", url)).body;
   const score = async (name) => (await state2()).players.find((p) => p.name === name).score;
@@ -98,7 +101,7 @@ try {
   assert.equal((await state2()).history[0].reports, 1, "een melding per speler");
   await report(anna, second, false);
   await report(bob, second);
-  assert.equal(await score("Cas"), 100, "ingetrokken melding telt niet");
+  assert.equal(await score("Cas"), 1, "ingetrokken melding telt niet");
   assert.equal((await report(anna, second)).status, 200);
   assert.equal(await score("Cas"), -50);
   assert.equal((await report(anna, second)).status, 409, "niet dubbel gestraft");
@@ -115,13 +118,52 @@ try {
   const left = (await state2()).photos;
   assert.deepEqual(left.map((p) => [p.id, p.inReview]), [[real, true]]);
 
+  // Pokeren: Bob bewaart een foto. Niemand anders ziet die, en insturen telt pas op dat moment.
+  const held = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
+  assert.equal((await call(bob, "POST", `${url}/photos`, jpeg)).status, 409, "al een bewaarde foto");
+  assert.ok(!JSON.stringify(await state2()).includes(held), "anderen zien niet dat Bob pokert");
+  assert.equal((await call(anna, "GET", `${url}/photos/${held}`)).status, 404);
+  const bobs = (await call(bob, "GET", url)).body;
+  assert.deepEqual([bobs.word.held, bobs.word.canSubmit, bobs.photos.length], [held, false, 1]);
+  assert.equal((await call(bob, "GET", `${url}/photos/${held}`)).status, 200);
+  assert.equal((await call(anna, "POST", `${url}/photos/${held}/submit`)).status, 409, "andermans foto");
+  assert.equal((await call(anna, "DELETE", `${url}/photos/${held}`)).status, 409, "andermans foto");
+  assert.equal((await call(bob, "DELETE", `${url}/photos/${held}`)).status, 200);
+  assert.equal((await call(bob, "POST", `${url}/photos/${held}/submit`)).status, 409, "weggegooid");
+  const later = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
+  assert.equal((await call(bob, "POST", `${url}/photos/${later}/submit`)).status, 200);
+  assert.deepEqual((await state2()).photos.map((p) => p.id), [real, later], "achteraan in de rij");
+  if (onNode) {
+    const db = new DatabaseSync(join(state, "picturecheck.db"));
+    // Alle woorden schuiven mee, anders is het lopende woord niet meer het nieuwste.
+    const age = (hours) => db.prepare("UPDATE words SET created = created - ?1, expires = expires - ?1 WHERE group_id = ?2")
+      .run({ "?1": hours * HOUR, "?2": g.id });
+    const status = (photo) => db.prepare("SELECT status FROM photos WHERE id = ?").get(photo).status;
+    for (const who of [bob, cas]) await call(who, "POST", `${url}/photos/${real}/vote`, { up: true }); // Anna wint
+    await call(anna, "POST", `${url}/words`, { word: "zwarte zwaan" });
+    const [a, b] = [(await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id, (await call(cas, "POST", `${url}/photos?hold=1`, jpeg)).body.id];
+    age(18);
+    const before = await score("Cas");
+    assert.equal((await call(cas, "POST", `${url}/photos/${b}/submit`)).status, 200);
+    for (const who of [anna, bob]) await call(who, "POST", `${url}/photos/${b}/vote`, { up: true });
+    assert.equal(await score("Cas"), before + 34, "punten op het moment van insturen");
+    assert.equal(status(a), "late", "een ander won eerder");
+    assert.equal((await call(bob, "POST", `${url}/photos/${a}/submit`)).status, 409);
+    await call(cas, "POST", `${url}/words`, { word: "eenhoorn" });
+    const slow = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
+    age(25);
+    assert.equal((await call(bob, "POST", `${url}/photos/${slow}/submit`)).status, 409, "woord vervallen");
+    assert.equal(status(slow), "late");
+    db.close();
+  }
+
   // Reacties: ook na afloop, alleen voor leden, verwijderen door de schrijver of de spelleider.
   const talk = `${url}/words/${done.history[0].id}/comments`;
   assert.equal((await call(bob, "POST", talk, { text: " Mooie   zwaan! " })).status, 201);
   const fromCas = (await call(cas, "POST", talk, { text: "Dank je" })).body.id;
   const list = (await call(anna, "GET", talk)).body;
   assert.deepEqual(list.map((c) => [c.name, c.text]), [["Bob", "Mooie zwaan!"], ["Cas", "Dank je"]]);
-  assert.equal((await call(anna, "GET", url)).body.history[0].comments, 2);
+  assert.equal((await call(anna, "GET", url)).body.history.find((w) => w.id === done.history[0].id).comments, 2);
   assert.equal((await call(randomUUID(), "GET", talk)).status, 403);
   assert.equal((await call(bob, "POST", talk, { text: "x".repeat(301) })).status, 400);
   assert.equal((await call(bob, "POST", talk, { text: " " })).status, 400);

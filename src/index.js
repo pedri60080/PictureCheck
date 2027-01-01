@@ -131,8 +131,9 @@ route("GET", "/groups/:id", async (c, id) => {
     .bind(id).all()).results;
   const word = await currentWord(db, id);
   const open = word?.status === "open";
-  let photos = [], comments = 0;
+  let photos = [], comments = 0, held = null;
   if (open) {
+    held = await db.prepare("SELECT id FROM photos WHERE word_id = ? AND player_id = ? AND status = 'held'").bind(word.id, me.id).first();
     comments = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE word_id = ?").bind(word.id).first()).n;
     const pending = await pendingPhotos(db, word.id);
     photos = await Promise.all(pending.map(async (p, i) => {
@@ -159,6 +160,7 @@ route("GET", "/groups/:id", async (c, id) => {
     w.myReport = reports.includes(me.id);
   }
   const now = Date.now();
+  const next = open && R.nextPoints(now - word.created);
   return json({
     now,
     // Voor elke fotograaf gelijk: alle actieve spelers behalve één.
@@ -168,7 +170,9 @@ route("GET", "/groups/:id", async (c, id) => {
     me: { id: me.id, isHost, push: !!me.push },
     canChoose: !open && (group.picker_id === me.id || (isHost && now - group.picker_since >= R.PICK_TIMEOUT)),
     word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
-      canSubmit: word.chosen_by !== me.id && now < word.expires && !photos.some((p) => p.playerId === me.id) } : null,
+      points: R.pointsFor(now - word.created), next: next && { at: word.created + next.after, points: next.points },
+      held: held?.id ?? null, // alleen de maker weet dat hij pokert
+      canSubmit: word.chosen_by !== me.id && now < word.expires && !held && !photos.some((p) => p.playerId === me.id) } : null,
     players: players.filter((p) => p.status === "active"),
     requests: isHost ? players.filter((p) => p.status === "pending") : [],
     photos,
@@ -193,12 +197,14 @@ route("POST", "/groups/:id/words", async (c, id) => {
     fail(409, "Er loopt al een woord.");
   }
   await touch(c.env.DB, id);
-  c.ctx.waitUntil(notify(c.env, group, { except: [me.id] }, `Nieuw woord: "${word}". Wie is het snelst?`));
+  c.ctx.waitUntil(notify(c.env, group, { except: [me.id] }, `Nieuw woord: "${word}". Wie heeft hem?`));
   return json({ ok: true }, 201);
 });
 
+// Met ?hold=1 pokert de speler: de foto wordt bewaard en pas later ingestuurd.
 route("POST", "/groups/:id/photos", async (c, id) => {
   const received = Date.now();
+  const hold = new URL(c.request.url).searchParams.get("hold") === "1";
   const { me } = await member(c, id);
   await tick(c.env, c.ctx, id);
   const word = await currentWord(c.env.DB, id);
@@ -214,20 +220,45 @@ route("POST", "/groups/:id/photos", async (c, id) => {
   await c.env.PHOTOS.put(photoId, bytes);
   try {
     await c.env.DB.prepare(
-      "INSERT INTO photos (id, group_id, word_id, player_id, created, status) VALUES (?, ?, ?, ?, ?, 'pending')")
-      .bind(photoId, id, word.id, me.id, received).run();
+      "INSERT INTO photos (id, group_id, word_id, player_id, created, status) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(photoId, id, word.id, me.id, received, hold ? "held" : "pending").run();
   } catch {
     await c.env.PHOTOS.delete(photoId);
-    fail(409, "Je hebt al een foto ingestuurd die nog beoordeeld wordt.");
+    fail(409, "Je hebt al een foto bewaard of ingestuurd.");
   }
   await touch(c.env.DB, id);
   await tick(c.env, c.ctx, id);
   return json({ id: photoId }, 201);
 });
 
+// De bewaarde foto insturen. Dit moment telt voor de punten en de volgorde.
+route("POST", "/groups/:id/photos/:id/submit", async (c, id, photoId) => {
+  const now = Date.now();
+  const { me } = await member(c, id);
+  await tick(c.env, c.ctx, id);
+  const word = await currentWord(c.env.DB, id);
+  const res = word?.status === "open" && now < word.expires && await c.env.DB.prepare(
+    "UPDATE photos SET status = 'pending', created = ? WHERE id = ? AND word_id = ? AND player_id = ? AND status = 'held'")
+    .bind(now, photoId, word.id, me.id).run();
+  if (!res || !res.meta.changes) fail(409, "Te laat: deze foto kan niet meer worden ingestuurd.");
+  await touch(c.env.DB, id);
+  await tick(c.env, c.ctx, id);
+  return json({ ok: true });
+});
+
+route("DELETE", "/groups/:id/photos/:id", async (c, id, photoId) => {
+  const { me } = await member(c, id);
+  const res = await c.env.DB.prepare("UPDATE photos SET status = 'gone' WHERE id = ? AND group_id = ? AND player_id = ? AND status = 'held'")
+    .bind(photoId, id, me.id).run();
+  if (!res.meta.changes) fail(409, "Alleen een bewaarde foto kun je weggooien.");
+  await c.env.PHOTOS.delete(photoId);
+  return json({ ok: true });
+});
+
 route("GET", "/groups/:id/photos/:id", async (c, id, photoId) => {
-  await member(c, id);
-  const row = await c.env.DB.prepare("SELECT 1 FROM photos WHERE id = ? AND group_id = ?").bind(photoId, id).first();
+  const { me } = await member(c, id);
+  const row = await c.env.DB.prepare("SELECT 1 FROM photos WHERE id = ? AND group_id = ? AND (status != 'held' OR player_id = ?)")
+    .bind(photoId, id, me.id).first();
   const object = row && (await c.env.PHOTOS.get(photoId));
   if (!object) fail(404, "Foto niet gevonden.");
   return new Response(object.body, {
@@ -326,7 +357,7 @@ route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
   } else if (b.action === "remove") {
     await db.batch([
       db.prepare("UPDATE players SET status = 'removed', push = NULL WHERE id = ? AND group_id = ?").bind(playerId, id),
-      db.prepare("UPDATE photos SET status = 'rejected' WHERE player_id = ? AND group_id = ? AND status = 'pending'")
+      db.prepare("UPDATE photos SET status = 'rejected' WHERE player_id = ? AND group_id = ? AND status IN ('pending', 'held')")
         .bind(playerId, id),
       db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ? WHERE id = ? AND picker_id = ?")
         .bind(Date.now(), group.id, playerId),
