@@ -54,7 +54,7 @@ function image(group, photo, cls) {
 
 const field = (placeholder, max, value = "") => h("input", { type: "text", placeholder, maxlength: max, value, autocomplete: "off" });
 const draft = (key, input) => {
-  input.value = drafts.get(key) ?? "";
+  if (drafts.has(key)) input.value = drafts.get(key);
   input.addEventListener("input", () => drafts.set(key, input.value));
   return input;
 };
@@ -203,7 +203,7 @@ async function groupPage(id) {
   if (gen !== generation) return;
   // Niet opnieuw tekenen als er niets veranderd is of iemand aan het typen is.
   const snapshot = JSON.stringify({ ...data, now: data.word ? Math.floor(data.now / 60000) : 0 });
-  const typing = [...app.querySelectorAll("input[type=text]")].some((el) => el.value && el.offsetParent); // alleen op het zichtbare tabblad
+  const typing = [...app.querySelectorAll("input[type=text]")].some((el) => el.value !== el.defaultValue && el.offsetParent); // alleen op het zichtbare tabblad
   if (snapshot === shown || (shown && typing)) return;
   shown = snapshot;
   render(id, data);
@@ -278,7 +278,7 @@ function render(id, data) {
       send.disabled = false;
     } }, input, send));
   };
-  const parts = [], chat = [], ranking = []; // de drie tabbladen
+  const parts = [], chat = [], ranking = [], settings = []; // de tabbladen
 
   if (requests.length) parts.push(section("Willen meedoen", requests.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
     h("div", { class: "actions" },
@@ -347,17 +347,7 @@ function render(id, data) {
   ranking.push(section("Stand", players.map((p) => h("div", { class: `row ${p.id === me.id ? "me" : ""}` },
     h("span", { class: "rank" }, rank(p)),
     h("span", { class: "name" }, `${p.name}${p.id === group.hostId ? " ★" : ""}${p.id === me.id ? " (jij)" : ""}`),
-    h("div", { class: "actions" }, h("strong", { class: "score" }, `${p.score}`),
-      me.isHost && p.id === me.id && h("span", { class: "spacer" }),
-      me.isHost && p.id !== me.id && h("button", { class: "small plain", "aria-label": `Verwijder ${p.name}`, onclick: () => {
-        if (confirm(`${p.name} uit de groep verwijderen?`)) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
-      } }, "✕"))))));
-
-  const settings = section("Groep", invite(),
-    !group.isPublic && h("p", { class: "muted" }, "Besloten groep: iedereen met de link kan meedoen."),
-    h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
-      me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
-    installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm"));
+    h("strong", { class: "score" }, `${p.score}`)))));
 
   if (history.length) ranking.push(section("Eerdere woorden", history.map((w) => [h("div", { class: "row past" },
     w.photoId ? image(id, w.photoId, "thumb") : h("span", { class: "thumb none", "aria-hidden": "true" }, "🤷"),
@@ -372,17 +362,41 @@ function render(id, data) {
         } }, `💬 ${w.comments}`)))),
     openThreads.has(w.id) && thread(w.id)]).flat()));
 
-  ranking.push(settings);
-  if (me.isHost) ranking.push(h("button", { class: "big plain", onclick: () => {
-    if (confirm("Groep met alle foto's en punten verwijderen?"))
-      run(async () => { await api(`/groups/${id}`, { method: "DELETE" }); location.hash = "#/"; });
-  } }, "Groep verwijderen"));
+  const myName = players.find((p) => p.id === me.id).name;
+  const nameInput = draft(`name:${id}`, field("Jouw naam", 20, myName));
+  settings.push(
+    section("Uitnodigen",
+      h("p", { class: "muted" }, group.isPublic ? "Open groep: wie mee wil doen, heeft akkoord van de spelleider nodig." : "Besloten groep: iedereen met de link kan meedoen."),
+      h("input", { type: "text", readonly: true, value: `${location.origin}/#/g/${id}`, "aria-label": "Link naar de groep", onclick: (e) => e.target.select() }),
+      invite()),
+    section("Jouw naam in deze groep", form("Bewaar naam", async () => {
+      await api(`/groups/${id}/name`, { method: "POST", json: { player: nameInput.value } });
+      store.set("pc_name", nameInput.value.trim());
+      drafts.delete(`name:${id}`);
+      shown = "";
+      nameInput.value = nameInput.defaultValue; // niet meer aan het typen
+      await refresh();
+      toast("Je naam is gewijzigd.");
+    }, nameInput)),
+    section("Op dit toestel",
+      h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
+        me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
+      installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm")));
+  if (me.isHost) settings.push(section("Groep beheren",
+    players.filter((p) => p.id !== me.id).map((p) => h("div", { class: "row" }, h("span", {}, p.name),
+      h("button", { class: "small plain", "aria-label": `Verwijder ${p.name}`, onclick: () => {
+        if (confirm(`${p.name} uit de groep verwijderen?`)) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
+      } }, "Verwijder"))),
+    h("button", { class: "big plain danger", onclick: () => {
+      if (confirm("Groep met alle foto's en punten verwijderen?"))
+        run(async () => { await api(`/groups/${id}`, { method: "DELETE" }); location.hash = "#/"; });
+    } }, "Groep verwijderen")));
 
   // Een stip wijst op iets nieuws op een tabblad dat je nu niet ziet.
   const seenKey = topic && `pc_seen:${id}`, [seenWord, seenCount] = (seenKey && store.get(seenKey) || "").split(":");
   const unread = topic && topic.comments > (seenWord === topic.id ? Number(seenCount) : 0);
   const todo = requests.length || data.canChoose || photos.some((p) => p.inReview && p.playerId !== me.id && p.myVote === null);
-  const tabs = [["word", "📸", "Woord", parts, todo], ["chat", "💬", "Chat", chat, unread], ["ranking", "🏆", "Ranking", ranking, false]]
+  const tabs = [["word", "📸", "Woord", parts, todo], ["chat", "💬", "Chat", chat, unread], ["ranking", "🏆", "Ranking", ranking, false], ["settings", "⚙️", "Settings", settings, false]]
     .map(([key, icon, label, content, news]) => ({
       key, news, panel: h("div", {}, ...content),
       button: h("button", { onclick: () => { tab = key; select(); if (key === "chat") toBottom(); else scrollTo(0, 0); } }, h("span", { "aria-hidden": "true" }, icon), label),

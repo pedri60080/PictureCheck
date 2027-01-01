@@ -368,6 +368,18 @@ route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
   return json({ ok: true });
 });
 
+route("POST", "/groups/:id/name", async (c, id) => {
+  const b = await body(c.request);
+  const { me } = await member(c, id);
+  const name = clean(b.player, 20, "je naam");
+  const res = await c.env.DB.prepare(
+    `UPDATE players SET name = ?1 WHERE id = ?2 AND NOT EXISTS
+       (SELECT 1 FROM players WHERE group_id = ?3 AND id != ?2 AND status != 'removed' AND lower(name) = lower(?1))`)
+    .bind(name, me.id, id).run();
+  if (!res.meta.changes) fail(409, "Die naam is al bezet in deze groep.");
+  return json({ ok: true });
+});
+
 route("POST", "/groups/:id/push", async (c, id) => {
   const b = await body(c.request);
   const { me } = await member(c, id);
