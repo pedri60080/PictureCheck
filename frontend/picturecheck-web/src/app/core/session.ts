@@ -7,7 +7,7 @@ import { Account, Config } from './models';
 import { Photos } from './photos';
 import { PlayerToken } from './player-token';
 
-const NOBODY: Account = { email: null, name: null };
+const NOBODY: Account = { email: null, name: null, admin: false };
 
 /** Wie er speelt: dit toestel, of het account waarmee het is ingelogd. */
 @Injectable({ providedIn: 'root' })

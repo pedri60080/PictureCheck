@@ -38,6 +38,7 @@ import { GroupStore } from './group-store';
               {{ language.t(invite().isPublic ? 'join.ask' : 'join.title') }}
             </button>
           </form>
+          <p class="muted">{{ language.t('admin.notice') }}</p>
         }
       }
     </section>

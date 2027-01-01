@@ -33,6 +33,14 @@ export const routes: Routes = [
     path: 'g/:id',
     loadComponent: () => import('./features/group/group-page').then((m) => m.GroupPage),
   },
+  {
+    path: 'admin',
+    loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage),
+  },
+  {
+    path: 'admin/:id',
+    loadComponent: () => import('./features/admin/admin-group').then((m) => m.AdminGroupPage),
+  },
   { path: 'herstel/:token', canActivate: [restorePlayer], children: [] },
   {
     path: '**',

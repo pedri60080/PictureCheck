@@ -32,3 +32,8 @@ public interface IPushSender
     /// <summary>Geeft de HTTP-status van de pushdienst terug.</summary>
     Task<int> SendAsync(JsonObject subscription, string payload, VapidKeys keys, string contact);
 }
+
+public interface IAdminList
+{
+    Task<bool> HasAsync(string email);
+}

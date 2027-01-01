@@ -222,5 +222,21 @@
   "account.deleted": "Ton compte a été supprimé.",
   "iphone.account": "Tu joues déjà ? Sauvegarde d'abord ton compte avec ton adresse e-mail, en bas de la page d'accueil.",
   "iphone.login": "Ouvre PictureCheck depuis ton écran d'accueil, touche **Se connecter** en bas et utilise la même adresse e-mail. Tu retrouves tes groupes et tes Pinkies.",
-  "push.iosAccount": "Sauvegarde d'abord ton compte, ajoute PictureCheck à l'écran d'accueil via Partager et connecte-toi là."
+  "push.iosAccount": "Sauvegarde d'abord ton compte, ajoute PictureCheck à l'écran d'accueil via Partager et connecte-toi là.",
+  "admin.title": "Administration",
+  "admin.users": "Utilisateurs",
+  "admin.groups": "Groupes",
+  "admin.noAccount": "sans compte",
+  "admin.open": "groupe ouvert",
+  "admin.private": "groupe privé",
+  "admin.active": "dernière activité {{date}}",
+  "admin.players": "Joueurs",
+  "admin.status.pending": "en attente d'accord",
+  "admin.status.left": "parti",
+  "admin.status.removed": "retiré",
+  "admin.photo.pending": "⏳ En attente de votes",
+  "admin.photo.late": "N'a pas compté",
+  "admin.photo.gone": "Jetée",
+  "admin.none": "Pas encore de sujets.",
+  "admin.notice": "L'administrateur de PictureCheck peut voir les photos et les discussions."
 }

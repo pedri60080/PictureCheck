@@ -10,7 +10,7 @@ using PictureCheck.Domain;
 namespace PictureCheck.Application;
 
 /// <summary>Optionele accounts: inloggen met een code per e-mail, zonder wachtwoord.</summary>
-public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Members members, Names names, IMailSender mail, TimeProvider time, ILogger<Accounts> log)
+public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Members members, Names names, IMailSender mail, IAdminList admins, TimeProvider time, ILogger<Accounts> log)
 {
     /// <summary>Elk toestel heeft een eigen geheim token.</summary>
     public string Device => caller.DeviceHash ?? throw new GameException(401, "unknownPlayer");
@@ -23,6 +23,10 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
 
     /// <summary>Waar de spelers van dit toestel onder staan: het account als je bent ingelogd, anders het toestel zelf.</summary>
     public async Task<string> IdentityAsync() => await CurrentAsync() is { } account ? Owner(account.Id) : Device;
+
+    /// <summary>Beheer kan alleen vanaf het eigen netwerk, met een account waarvan het adres op de lijst staat.</summary>
+    public async Task<bool> IsAdminAsync() =>
+        caller.AtHome && caller.DeviceHash is not null && await CurrentAsync() is { } account && await admins.HasAsync(account.Email);
 
     public async Task RenameAsync(string? input)
     {
@@ -205,7 +209,7 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
     private Task<int> CancelRequestAsync(string playerId) =>
         db.Players.Where(p => p.Id == playerId && p.Status == PlayerStatus.Pending).ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, PlayerStatus.Left));
 
-    private static string Owner(string accountId) => $"account:{accountId}";
+    public static string Owner(string accountId) => $"account:{accountId}";
 
     private static string Retired(string playerId) => $"oud:{playerId}";
 

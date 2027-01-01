@@ -222,5 +222,21 @@
   "account.deleted": "Contul tău a fost șters.",
   "iphone.account": "Joci deja? Salvează-ți mai întâi contul cu adresa ta de e-mail, în josul paginii de început.",
   "iphone.login": "Deschide PictureCheck de pe ecranul principal, apasă jos pe **Conectează-te** și folosește aceeași adresă de e-mail. Îți regăsești grupurile și Pinkies.",
-  "push.iosAccount": "Salvează-ți mai întâi contul, pune PictureCheck pe ecranul principal prin Partajați și conectează-te acolo."
+  "push.iosAccount": "Salvează-ți mai întâi contul, pune PictureCheck pe ecranul principal prin Partajați și conectează-te acolo.",
+  "admin.title": "Administrare",
+  "admin.users": "Utilizatori",
+  "admin.groups": "Grupuri",
+  "admin.noAccount": "fără cont",
+  "admin.open": "grup deschis",
+  "admin.private": "grup privat",
+  "admin.active": "ultima activitate {{date}}",
+  "admin.players": "Jucători",
+  "admin.status.pending": "așteaptă aprobarea",
+  "admin.status.left": "a plecat",
+  "admin.status.removed": "eliminat",
+  "admin.photo.pending": "⏳ Așteaptă voturi",
+  "admin.photo.late": "Nu a contat",
+  "admin.photo.gone": "Aruncată",
+  "admin.none": "Încă nu există subiecte.",
+  "admin.notice": "Administratorul PictureCheck poate vedea fotografiile și conversațiile."
 }

@@ -18,6 +18,7 @@ public static partial class ApiRequest
         caller.Zone = PlayClock.ValidZone(headers["x-zone"]);
         // Achter Cloudflare staat het adres van de speler in een header. Zonder Cloudflare ervoor telt de verbinding.
         string forwarded = headers["cf-connecting-ip"].ToString();
+        caller.AtHome = forwarded.Length == 0;
         caller.IpAddress = forwarded.Length > 0 ? forwarded : context.Connection.RemoteIpAddress?.ToString() ?? "";
     }
 

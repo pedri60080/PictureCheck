@@ -11,4 +11,7 @@ public sealed class Caller
     public string? Zone { get; set; }
 
     public string IpAddress { get; set; } = "";
+
+    /// <summary>Het verzoek kwam niet via het openbare adres (Cloudflare) binnen, maar van het eigen netwerk.</summary>
+    public bool AtHome { get; set; }
 }

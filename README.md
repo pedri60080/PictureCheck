@@ -87,6 +87,15 @@ De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` 
 | `SMTP_PASS` | wachtwoord, bij Resend een API-sleutel |
 | `MAIL_FROM` | afzender, op een domein dat bij de mailserver is goedgekeurd; standaard gelijk aan `SMTP_USER` |
 
+Elke speler heeft één naam, in al zijn groepen. Is die in een groep al bezet, dan komt er daar een cijfer achter.
+
+## Beheer
+
+Een beheerder ziet alle gebruikers, groepen, onderwerpen, foto's en chats. Hij kan niets wijzigen, en een foto waarmee iemand pokert blijft ook voor hem geheim. Het beheer staat in het gebruikersmenu.
+
+- Wie beheerder is, staat in `/data/admin.txt`: één e-mailadres per regel. Een wijziging werkt meteen, zonder herstart.
+- Log in met dat adres, **op het eigen netwerk** (rechtstreeks op de poort van de server). Via Cloudflare bestaat het beheer niet: verzoeken met de header `cf-connecting-ip` krijgen een 404. Zet de app dus niet zonder Cloudflare aan het internet.
+
 ## Lokaal
 
 Nodig: .NET 10 en Node 22.
