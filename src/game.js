@@ -88,9 +88,11 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
       const res = await db.batch([
         db.prepare(`UPDATE players SET score = MAX(0, score - ?2) WHERE id = ?3 AND ${stillPending}`)
           .bind(photo.id, R.REJECTED_PENALTY, photo.player_id),
+        db.prepare("INSERT OR REPLACE INTO verdicts SELECT ?1, ?2 WHERE EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND status = 'pending')")
+          .bind(photo.id, Date.now()),
         db.prepare("UPDATE photos SET status = 'rejected' WHERE id = ? AND status = 'pending'").bind(photo.id),
       ]);
-      if (res[1].meta.changes)
+      if (res.at(-1).meta.changes)
         ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, "rejected", { word: word.word, penalty: R.REJECTED_PENALTY }));
       continue;
     }
@@ -203,6 +205,7 @@ export async function judgeReports(env, ctx, group, photo) {
         .bind(photo.id, photo.status, bonus.points, word.chosen_by),
       db.prepare(`DELETE FROM chooser_points WHERE word_id = ?3 AND ${unchanged}`).bind(photo.id, photo.status, word.id),
     ] : []),
+    db.prepare(`INSERT OR REPLACE INTO verdicts SELECT ?1, ?3 WHERE ${unchanged}`).bind(photo.id, photo.status, Date.now()),
     db.prepare("UPDATE photos SET status = 'fake' WHERE id = ?1 AND status = ?2").bind(photo.id, photo.status),
   ]);
   if (!res.at(-1).meta.changes) return;

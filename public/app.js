@@ -356,6 +356,7 @@ function render(id, data) {
       },
     }, t("fake.button", { n: reports, needed: data.reportsNeeded })), reporters && ballot(key, [[t("votes.reportedBy"), reporters]], mine && (() => send(false)))];
   };
+  const verdicts = { approved: t("verdict.approved"), rejected: t("verdict.rejected"), fake: t("verdict.fake") };
   const outcome = (w) => w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}`
     : w.status === "fake" ? t("outcome.fake", { name: nameOf(w.winnerId), points: w.points, names: names(w.reporters) }) : w.status === "refused" ? t("outcome.refused", { names: names(w.refusers) }) : t("outcome.expired");
   const invite = () => h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, t("invite.share", { group: group.name }), true)) }, t("invite.button"));
@@ -393,13 +394,21 @@ function render(id, data) {
         h("div", {}, h("h2", {}, w.word),
           h("p", { class: "muted" }, result, w.chosenBy && ` · ${t("chat.by", { name: w.chosenBy })}`)));
     };
+    const miss = (f) => h("div", { class: "topic miss" },
+      image(id, f.id, "pic", `${t("photo.of", { name: f.name })}, ${verdicts[f.status]}`),
+      h("div", {}, h("p", {}, h("strong", {}, t("photo.of", { name: f.name }))),
+        h("p", { class: "muted" }, `${verdicts[f.status]}, ${when(f.created)}`),
+        voters([...thumbs(f.votes), ["🚩", f.reporters]])));
+    // Reacties en afgekeurde foto's door elkaar, op tijd.
+    const talk = (w) => [...w.comments.map((c) => [c.created, bubble(c)]), ...w.misses.map((f) => [f.created, miss(f)])]
+      .sort((a, b) => a[0] - b[0]).map(([, el]) => el);
     const draw = () => {
       const found = chats.get(id);
       if (!found) return;
       list.replaceChildren(...[
         found.more && h("button", { class: "small plain", onclick: () => { chatSize.set(id, found.words.length + 20); run(() => load(true)); } }, t("chat.older")),
-        ...found.words.flatMap((w) => [card(w), ...w.comments.map(bubble)]),
-        !found.words.at(-1)?.comments.length && nothing(),
+        ...found.words.flatMap((w) => [card(w), ...talk(w)]),
+        !found.words.at(-1)?.comments.length && !found.words.at(-1)?.misses.length && nothing(),
       ].filter(Boolean));
     };
     const load = (older) => api(`/groups/${id}/chat?words=${chatSize.get(id) ?? 20}`).then((found) => {
@@ -535,7 +544,6 @@ function render(id, data) {
   }
 
   const topic = word ?? history[0];
-  const verdicts = { approved: t("verdict.approved"), rejected: t("verdict.rejected"), fake: t("verdict.fake") };
   if (attempts.length) parts.push(section(word ? t("attempts.earlier") : t("attempts.title", { word: topic.word }), h("div", { class: "attempts" },
     attempts.map((a) => h("div", {}, image(id, a.id, "thumb", `${t("photo.caption", { word: topic.word, name: nameOf(a.playerId) })}, ${verdicts[a.status]}`),
       h("strong", {}, nameOf(a.playerId)), h("span", { class: "muted" }, verdicts[a.status]),

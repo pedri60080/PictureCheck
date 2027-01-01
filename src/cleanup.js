@@ -7,6 +7,7 @@ export async function deleteGroup(env, id) {
   await env.DB.batch([
     "DELETE FROM votes WHERE photo_id IN (SELECT id FROM photos WHERE group_id = ?)",
     "DELETE FROM reports WHERE photo_id IN (SELECT id FROM photos WHERE group_id = ?)",
+    "DELETE FROM verdicts WHERE photo_id IN (SELECT id FROM photos WHERE group_id = ?)",
     "DELETE FROM photos WHERE group_id = ?",
     "DELETE FROM comments WHERE group_id = ?",
     "DELETE FROM chooser_points WHERE word_id IN (SELECT id FROM words WHERE group_id = ?)",
