@@ -1,0 +1,84 @@
+// Speelt een ronde tegen een draaiende server (npm run dev), of start er zelf een.
+import assert from "node:assert";
+import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { pointsFor, verdict, HOUR } from "../src/rules.js";
+
+assert.deepEqual([1, 20 * 60000, 2 * HOUR, 23 * HOUR].map(pointsFor), [100, 75, 50, 25]);
+assert.equal(verdict(1, 0, 1, 0), "approved");
+assert.equal(verdict(1, 0, 3, 0), null);
+assert.equal(verdict(0, 2, 3, 0), "rejected");
+assert.equal(verdict(0, 0, 3, 2 * HOUR), "approved");
+assert.equal(verdict(0, 1, 3, 2 * HOUR), "rejected");
+
+const state = ".wrangler/test";
+rmSync(state, { recursive: true, force: true });
+const server = spawn("npx", ["wrangler", "dev", "--port", "8799", "--persist-to", state, "--test-scheduled"], { stdio: "ignore", detached: true });
+const base = "http://127.0.0.1:8799";
+
+async function call(token, method, path, data, ip = "1.2.3.4") {
+  const photo = data instanceof Uint8Array;
+  const res = await fetch(`${base}/api${path}`, {
+    method,
+    headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": ip, ...(data && { "content-type": photo ? "image/jpeg" : "application/json" }) },
+    body: photo ? data : data && JSON.stringify(data),
+  });
+  const type = res.headers.get("content-type");
+  return { status: res.status, body: type?.includes("json") ? await res.json() : await res.arrayBuffer() };
+}
+
+try {
+  for (let i = 0; ; i++) {
+    try { await fetch(`${base}/api/config`); break; } catch (e) { if (i > 60) throw e; await new Promise((r) => setTimeout(r, 500)); }
+  }
+  const [anna, bob, cas] = [randomUUID(), randomUUID(), randomUUID()];
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+  const { body: g } = await call(anna, "POST", "/groups", { name: "Test", player: "Anna", isPublic: true });
+  assert.ok(g.id, JSON.stringify(g));
+  const url = `/groups/${g.id}`;
+  assert.equal((await call(bob, "GET", "/public")).body[0].id, g.id);
+  assert.equal((await call(bob, "POST", `${url}/join`, { player: "Bob" })).body.status, "pending");
+  assert.equal((await call(bob, "GET", url)).status, 403, "niet zonder akkoord");
+  assert.equal((await call(cas, "POST", `${url}/join`, { player: "anna" })).status, 409, "dubbele naam");
+  await call(cas, "POST", `${url}/join`, { player: "Cas" });
+  for (const r of (await call(anna, "GET", url)).body.requests)
+    assert.equal((await call(anna, "POST", `${url}/players/${r.id}`, { action: "accept" })).status, 200);
+
+  assert.equal((await call(bob, "POST", `${url}/words`, { word: "eend" })).status, 403);
+  assert.equal((await call(anna, "POST", `${url}/words`, { word: "zwaan" })).status, 201);
+  assert.equal((await call(anna, "POST", `${url}/photos`, jpeg)).status, 403, "eigen woord");
+  assert.equal((await call(bob, "POST", `${url}/photos`, new Uint8Array([1, 2, 3]))).status, 400);
+  const first = (await call(bob, "POST", `${url}/photos`, jpeg)).body.id;
+  assert.equal((await call(bob, "POST", `${url}/photos`, jpeg)).status, 409, "een tegelijk");
+  const second = (await call(cas, "POST", `${url}/photos`, jpeg)).body.id;
+  assert.equal((await call(anna, "GET", `${url}/photos/${first}`)).status, 200);
+  assert.equal((await call(randomUUID(), "GET", `${url}/photos/${first}`)).status, 403);
+
+  assert.equal((await call(bob, "POST", `${url}/photos/${first}/vote`, { up: true })).status, 403);
+  assert.equal((await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true })).status, 409, "wachtrij");
+  // Bobs foto wordt afgekeurd, daarna is Cas aan de beurt.
+  await call(anna, "POST", `${url}/photos/${first}/vote`, { up: false });
+  await call(cas, "POST", `${url}/photos/${first}/vote`, { up: false });
+  await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true });
+  await call(bob, "POST", `${url}/photos/${second}/vote`, { up: true });
+  const done = (await call(cas, "GET", url)).body;
+  assert.equal(done.players[0].name, "Cas");
+  assert.equal(done.players[0].score, 100);
+  assert.equal(done.canChoose, true);
+  assert.equal(done.word, null);
+  assert.equal(done.history[0].photoId, second);
+
+  // Dagmaximum: 3 groepen per IP-adres.
+  const codes = [];
+  for (let i = 0; i < 4; i++) codes.push((await call(anna, "POST", "/groups", { name: "x", player: "A" }, "9.9.9.9")).status);
+  assert.deepEqual(codes, [201, 201, 201, 429]);
+
+  assert.equal((await fetch(`${base}/__scheduled?cron=*`)).status, 200);
+  assert.equal((await call(anna, "DELETE", url)).status, 200);
+  assert.equal((await call(anna, "GET", `${url}/invite`)).status, 404);
+  console.log("spel: ok");
+} finally {
+  process.kill(-server.pid);
+}

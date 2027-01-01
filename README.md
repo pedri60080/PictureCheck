@@ -1,1 +1,40 @@
 # PictureCheck
+
+Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een foto ervan maakt **met de eigen pink in beeld**, en genoeg duimpjes krijgt, wint en kiest het volgende woord.
+
+## Spelregels
+
+- Besloten groep: iedereen met de link kan meedoen. Open groep: staat in de lijst, de spelleider geeft akkoord.
+- Alleen de winnaar van een woord krijgt punten, op basis van het moment van de foto: binnen 15 min 100, 1 uur 75, 6 uur 50, 24 uur 25.
+- De snelste foto wordt eerst beoordeeld. 2 duimpjes omhoog is genoeg (bij 2 of 3 spelers: 1). Na 2 uur beslist de meerderheid; zonder stemmen is de foto goedgekeurd.
+- Wie het woord koos, speelt die ronde niet mee.
+- Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
+
+De getallen staan in `src/rules.js`.
+
+## Online zetten op Cloudflare
+
+1. Zet R2 aan in het Cloudflare-dashboard (vraagt een betaalmethode, ook voor het gratis tegoed).
+2. Ga naar **Workers & Pages → Create → Import a repository** en kies deze repo. Houd de naam `picturecheck` en het deploycommando `npx wrangler deploy`. De database en fotobucket worden automatisch aangemaakt.
+3. Maak onder **Turnstile** een widget voor het adres van de app. Voeg bij de Worker onder **Settings → Variables and Secrets** toe, als *Secret*:
+   - `TURNSTILE_SITE_KEY`
+   - `TURNSTILE_SECRET`
+   - `PUSH_CONTACT`: `mailto:jouw@adres.nl` (nodig voor meldingen)
+
+Zonder de Turnstile-waarden werkt de app, maar staat de botcontrole **uit**.
+
+## Lokaal
+
+    npm install
+    npm run dev    # http://localhost:8787
+    npm test
+
+## Misbruikbeperking
+
+Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, foto's tot 800 kB, lege groepen na 48 uur weg, foto's na 30 dagen gewist.
+
+## Bekende grenzen
+
+- De app biedt alleen live camerabeeld, maar een handige speler kan dat omzeilen (virtuele camera, rechtstreeks uploaden, een scherm fotograferen). De groep is de controle.
+- Er is geen moderatie op groepsnamen in de openbare lijst.
+- Op een iPhone werken meldingen alleen vanaf het beginscherm; gebruik de herstellink om daar dezelfde speler te blijven.

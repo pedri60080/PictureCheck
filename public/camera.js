@@ -1,0 +1,64 @@
+// Alleen live camerabeeld: er is bewust geen bestandskiezer.
+import { h } from "./dom.js";
+
+const MAX_SIDE = 1280;
+
+export async function openCamera(word, send) {
+  let stream, blob, url, facing = "environment";
+  const video = h("video", { autoplay: true, playsinline: true });
+  video.muted = true;
+  const preview = h("img", { alt: "Jouw foto", hidden: true });
+  const hint = h("p", {}, `"${word}" + je pink in beeld!`);
+  const bar = h("div", { class: "bar" });
+  const root = h("div", { id: "camera" }, hint, video, preview, bar);
+
+  const stop = () => stream?.getTracks().forEach((t) => t.stop());
+  const close = () => { stop(); if (url) URL.revokeObjectURL(url); root.remove(); removeEventListener("hashchange", close); };
+
+  async function start() {
+    stop();
+    preview.hidden = true;
+    video.hidden = false;
+    bar.replaceChildren(
+      h("button", { class: "plain", onclick: close }, "Sluiten"),
+      h("button", { class: "shutter", "aria-label": "Maak foto", onclick: shoot }),
+      h("button", { class: "plain", onclick: () => { facing = facing === "environment" ? "user" : "environment"; start(); } }, "Draai"),
+    );
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false, video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1440 } },
+      });
+      if (!root.isConnected) return stop();
+      video.srcObject = stream;
+      await video.play();
+    } catch {
+      hint.textContent = "Geen toegang tot de camera. Geef toestemming in je browserinstellingen.";
+    }
+  }
+
+  function shoot() {
+    if (!video.videoWidth) return;
+    const scale = Math.min(1, MAX_SIDE / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = h("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((result) => {
+      blob = result;
+      stop();
+      url = URL.createObjectURL(blob);
+      preview.src = url;
+      preview.hidden = false;
+      video.hidden = true;
+      const submit = h("button", { onclick: async () => {
+        submit.disabled = true;
+        if (await send(blob)) close(); else submit.disabled = false;
+      } }, "Insturen");
+      bar.replaceChildren(h("button", { class: "plain", onclick: start }, "Opnieuw"), submit);
+    }, "image/jpeg", 0.8);
+  }
+
+  addEventListener("hashchange", close);
+  document.body.append(root);
+  await start();
+}
