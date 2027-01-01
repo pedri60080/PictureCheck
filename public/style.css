@@ -75,3 +75,37 @@ body:has(nav) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
 .past > div { flex:1; min-width:0; overflow-wrap:anywhere; }
 .past p { margin:2px 0 8px; }
 .thumb.none { display:grid; place-items:center; background:var(--bg); font-size:30px; }
+
+/* Voorpagina */
+main:has(.home) { max-width:860px; }
+.home > h2 { font-size:22px; margin:24px 4px 12px; }
+.promo { display:grid; gap:20px; align-items:center; padding:28px 20px; margin-bottom:12px; border-radius:20px; background:#5b3fd6; color:#fff; }
+.promo h1 { font-size:min(32px, 8.4vw); line-height:1.1; margin:0 0 12px; }
+.promo p { font-size:18px; margin:0 0 16px; }
+.promo p.small { font-size:14px; margin:10px 0 0; text-align:center; color:#ddd6ff; }
+.promo section { color:var(--text); margin:0; }
+button.sun { margin:0; padding:16px; background:#ffd23f; color:#1d1740; font-size:20px; }
+.promo figure { margin:0; padding:10px; border-radius:16px; background:#fff; color:#1d1740; }
+.promo figure img { display:block; width:100%; height:auto; border-radius:10px; }
+.promo figcaption { display:flex; align-items:center; gap:12px; padding:10px 4px 2px; font-size:18px; }
+.promo figcaption strong { flex:1; }
+.points { padding:2px 12px; border-radius:20px; background:#ffd23f; font-weight:800; }
+.steps { display:grid; gap:12px; margin:0 0 12px; padding:0; list-style:none; counter-reset:step; }
+.steps li { position:relative; padding:16px 16px 16px 76px; border:1px solid var(--line); border-radius:14px; background:var(--card); counter-increment:step; }
+.steps .icon { position:absolute; left:18px; top:16px; font-size:36px; line-height:1.2; }
+.steps h3 { margin:0; font-size:18px; }
+.steps h3::before { content:counter(step) ". "; color:var(--accent); }
+.steps p { margin:4px 0 0; }
+.gamble h2, .facts h2 { font-size:18px; }
+.bars { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-top:16px; text-align:center; }
+.bars > div { display:flex; flex-direction:column; justify-content:flex-end; height:150px; }
+.bar { border-radius:8px 8px 0 0; background:var(--accent); }
+.bar.a { height:3px; } .bar.b { height:40px; } .bar.c { height:66px; } .bar.d { height:100px; background:var(--sun); }
+.facts { display:grid; gap:0 12px; }
+@media (min-width:700px) {
+  .promo { grid-template-columns:1fr 1fr; padding:40px 32px; }
+  .promo h1 { font-size:38px; }
+  .steps { grid-template-columns:repeat(3, 1fr); }
+  .steps li { padding:76px 16px 16px; }
+  .facts { grid-template-columns:1fr 1fr; }
+}
