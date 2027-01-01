@@ -256,7 +256,7 @@ async function home() {
         reveal(t("home.start"), "sun", newGroup),
         h("p", { class: "small" }, t("home.free"))),
       h("figure", {},
-        h("img", { src: "/voorbeeld.svg", alt: t("home.exampleAlt"), width: 400, height: 260 }),
+        h("img", { src: new URL("voorbeeld.svg", import.meta.url).href, alt: t("home.exampleAlt"), width: 400, height: 260 }),
         h("figcaption", {}, h("strong", {}, t("home.exampleWord")), h("span", {}, "👍 4"), h("span", { class: "points" }, "+41")))),
     h("h2", {}, t("home.how")),
     steps(),
