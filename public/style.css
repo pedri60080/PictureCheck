@@ -28,7 +28,7 @@ button:disabled { opacity:.5; }
 .row a { color:var(--text); font-weight:600; text-decoration:none; flex:1; }
 .actions { display:flex; align-items:center; gap:8px; flex-shrink:0; flex-wrap:wrap; }
 .photo { width:100%; display:block; border-radius:10px; background:var(--line); min-height:120px; }
-.thumb { width:56px; height:56px; object-fit:cover; border-radius:8px; flex-shrink:0; }
+.thumb { width:72px; height:72px; object-fit:cover; border-radius:8px; flex-shrink:0; }
 .votes { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px; }
 .votes button.on, button.small.on { background:var(--sun); color:#1d1740; }
 #camera { position:fixed; inset:0; z-index:10; background:#000; color:#fff; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
@@ -37,9 +37,37 @@ button:disabled { opacity:.5; }
 #camera p { text-align:center; }
 .shutter { width:76px; height:76px; border-radius:50%; background:#fff; border:6px solid var(--sun); }
 #toast { position:fixed; left:12px; right:12px; bottom:calc(env(safe-area-inset-bottom) + 12px); z-index:20; background:#1d1740; color:#fff; padding:12px; border-radius:10px; text-align:center; }
-.comment { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
-.comment p { min-width:0; }
 .thread + .row { margin-top:8px; }
 dialog { width:min(480px, calc(100vw - 24px)); border:1px solid var(--line); border-radius:14px; padding:16px; background:var(--card); color:var(--text); }
 dialog::backdrop { background:rgb(0 0 0 / .5); }
 a.button { display:block; margin-top:8px; padding:12px 16px; border:1px solid var(--line); border-radius:10px; color:var(--accent); font-size:18px; font-weight:600; text-align:center; text-decoration:none; }
+nav { position:fixed; left:0; right:0; bottom:0; z-index:5; display:flex; justify-content:center; padding:4px 8px calc(env(safe-area-inset-bottom) + 4px); background:var(--card); border-top:1px solid var(--line); }
+nav button { position:relative; flex:1; max-width:170px; padding:6px 4px; background:none; color:var(--muted); font-size:13px; }
+nav button span { display:block; font-size:22px; line-height:1.2; }
+nav button[aria-current=true] { color:var(--accent); background:var(--bg); }
+nav button.news::after { content:""; position:absolute; top:6px; left:calc(50% + 12px); width:10px; height:10px; border-radius:50%; background:#e0245e; }
+main:has(nav) { padding-bottom:calc(env(safe-area-inset-bottom) + 84px); }
+body:has(nav) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
+.hero { padding:28px 14px 20px; }
+.hero .word { font-size:44px; line-height:1.1; margin:8px 0 20px; }
+.stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.stats p { margin:0; padding:12px 4px; border-radius:10px; background:var(--bg); color:var(--muted); font-size:14px; text-align:center; }
+.stats strong { display:block; color:var(--text); font-size:24px; }
+.messages { display:flex; flex-direction:column; gap:8px; }
+.message { align-self:flex-start; max-width:85%; padding:8px 12px; border-radius:14px 14px 14px 4px; background:var(--card); border:1px solid var(--line); }
+.message.own { align-self:flex-end; border-radius:14px 14px 4px 14px; background:#5b3fd6; border-color:#5b3fd6; color:#fff; }
+.message p { margin:0; }
+.message.own .muted { color:#ddd6ff; }
+.delete { padding:2px 6px 2px 10px; background:none; color:inherit; font-size:13px; }
+.composer { display:flex; gap:8px; padding:8px 0; }
+.composer input[type=text] { flex:1; min-width:0; margin:0; }
+.chat { display:flex; flex-direction:column; min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 196px); }
+.chat h2 { margin:0 4px 12px; }
+.chat .thread { flex:1; display:flex; flex-direction:column; justify-content:space-between; }
+.chat .composer { position:sticky; bottom:calc(env(safe-area-inset-bottom) + 62px); background:var(--bg); }
+.chat .composer input[type=text] { background:var(--card); }
+.row > .rank { flex:0 0 32px; font-size:20px; text-align:center; }
+.row > .name { flex:1; min-width:0; overflow-wrap:anywhere; }
+.row.me .name { font-weight:700; }
+.score { font-size:20px; }
+.spacer { width:38px; } /* houdt de scores recht onder elkaar */
