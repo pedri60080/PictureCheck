@@ -75,7 +75,7 @@ De voorpagina mag in zoekmachines, in het Nederlands. Groepen hebben geen eigen 
 
 ## Accounts (optioneel)
 
-Spelen kan zonder account. Wie zijn groepen en Pinkies wil bewaren of op een ander toestel wil verder spelen, vult een e-mailadres in en krijgt een code van 6 cijfers. Er is geen wachtwoord. De code werkt 10 minuten, een keer, en alleen op het toestel waar hij is aangevraagd. Andere spelers zien het adres niet. Een account verwijderen wist het adres en de naam.
+Spelen kan zonder account. Wie zijn groepen en Pinkies wil bewaren of op een ander toestel wil verder spelen, logt in met een e-mailadres en wachtwoord. Het eerste wachtwoord kies je met een code van 6 cijfers die je per e-mail krijgt, en een vergeten wachtwoord vervang je op dezelfde manier. De code werkt 10 minuten, een keer, en alleen op het toestel waar hij is aangevraagd. Wie zijn wachtwoord vervangt, logt daarmee zijn andere toestellen uit. Wachtwoorden worden alleen gehasht bewaard (PBKDF2). Andere spelers zien het adres niet. Een account verwijderen wist het adres en de naam.
 
 De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` is inloggen niet zichtbaar. Herstellinks uit eerdere versies (`#/herstel/…`) blijven werken.
 
@@ -107,7 +107,7 @@ Werk je aan de schermen, start dan ook `npm start` in `frontend/picturecheck-web
 
 ## Misbruikbeperking
 
-Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, 10 inlogcodes per e-mailadres en 20 per IP-adres per dag (90 in totaal), 5 pogingen per code, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
+Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, 10 inlogcodes per e-mailadres en 20 per IP-adres per dag (90 in totaal), 5 pogingen per code, 30 inlogpogingen per e-mailadres en 50 per IP-adres per dag, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
 
 ## Bekende grenzen
 

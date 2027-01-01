@@ -9,8 +9,8 @@ using PictureCheck.Domain;
 
 namespace PictureCheck.Application;
 
-/// <summary>Optionele accounts: inloggen met een code per e-mail, zonder wachtwoord.</summary>
-public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Members members, Names names, IMailSender mail, IAdminList admins, TimeProvider time, ILogger<Accounts> log)
+/// <summary>Optionele accounts: inloggen met een wachtwoord. Een code per e-mail is er voor het eerste wachtwoord en om het te vervangen.</summary>
+public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Members members, Names names, Passwords passwords, IMailSender mail, IAdminList admins, TimeProvider time, ILogger<Accounts> log)
 {
     /// <summary>Elk toestel heeft een eigen geheim token.</summary>
     public string Device => caller.DeviceHash ?? throw new GameException(401, "unknownPlayer");
@@ -76,8 +76,8 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
         }
     }
 
-    /// <summary>Controleert de code en logt in. Geeft de namen terug van groepen waar dit toestel dubbel meedeed.</summary>
-    public async Task<List<string>> VerifyAsync(string? address, string? input)
+    /// <summary>Logt in met een wachtwoord. Geeft de namen terug van groepen waar dit toestel dubbel meedeed.</summary>
+    public async Task<List<string>> LoginAsync(string? address, string? password)
     {
         if (await CurrentAsync() is not null)
         {
@@ -85,6 +85,21 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
         }
 
         string email = Address(address), device = Device;
+        await guard.LimitAsync($"password:{await guard.IpKeyAsync()}", Rules.PasswordPerIp, "passwordLimit");
+        await guard.LimitAsync($"password:{Input.Hash(email)}", Rules.PasswordPerAddress, "passwordLimit");
+        string? account = await db.Accounts.Where(a => a.Email == email).Select(a => a.Id).FirstOrDefaultAsync();
+        return await passwords.MatchesAsync(account, password) ? await EnterAsync(account!, device) : throw new GameException(400, "passwordWrong");
+    }
+
+    /// <summary>Controleert de code, bewaart het nieuwe wachtwoord en logt in. Geeft de namen terug van groepen waar dit toestel dubbel meedeed.</summary>
+    public async Task<List<string>> VerifyAsync(string? address, string? input, string? password)
+    {
+        if (await CurrentAsync() is not null)
+        {
+            throw new GameException(409, "loggedIn");
+        }
+
+        string email = Address(address), device = Device, chosen = Passwords.Valid(password); // een te kort wachtwoord kost geen poging
         long now = time.Now();
         List<string> row = await db.Database.SqlQuery<string>($"""
             UPDATE codes SET tries = tries + 1
@@ -109,9 +124,20 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
 
         await db.Database.ExecuteSqlAsync($"INSERT INTO accounts (id, email, created) VALUES ({Input.NewId()}, {email}, {now}) ON CONFLICT (email) DO NOTHING");
         string account = await db.Accounts.Where(a => a.Email == email).Select(a => a.Id).FirstAsync();
+        if (await passwords.SetAsync(account, chosen))
+        {
+            // Wie zijn wachtwoord vervangt, logt daarmee alle andere toestellen uit.
+            await db.Sessions.Where(s => s.AccountId == account).ExecuteDeleteAsync();
+        }
+
+        return await EnterAsync(account, device);
+    }
+
+    private async Task<List<string>> EnterAsync(string account, string device)
+    {
         string owner = Owner(account);
         string? name = await names.OfAsync(owner) ?? await names.OfAsync(device);
-        List<string> dropped = await LinkAsync(account, device, now);
+        List<string> dropped = await LinkAsync(account, device, time.Now());
         await db.Names.Where(n => n.Owner == device).ExecuteDeleteAsync();
         if (name is not null)
         {
@@ -155,6 +181,7 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
             await db.Codes.Where(c => c.Email == account.Email).ExecuteDeleteAsync();
             await db.Sessions.Where(s => s.AccountId == account.Id).ExecuteDeleteAsync();
             await db.Names.Where(n => n.Owner == owner).ExecuteDeleteAsync();
+            await db.Passwords.Where(p => p.AccountId == account.Id).ExecuteDeleteAsync();
             return await db.Accounts.Where(a => a.Id == account.Id).ExecuteDeleteAsync();
         });
     }

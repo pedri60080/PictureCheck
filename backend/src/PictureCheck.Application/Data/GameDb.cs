@@ -21,6 +21,7 @@ public sealed partial class GameDb(DbContextOptions<GameDb> options) : DbContext
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<DisplayName> Names => Set<DisplayName>();
     public DbSet<Account> Accounts => Set<Account>();
+    public DbSet<AccountPassword> Passwords => Set<AccountPassword>();
     public DbSet<Session> Sessions => Set<Session>();
     public DbSet<LoginCode> Codes => Set<LoginCode>();
     public DbSet<OutboxMessage> Outbox => Set<OutboxMessage>();
@@ -98,6 +99,7 @@ public sealed partial class GameDb(DbContextOptions<GameDb> options) : DbContext
         model.Entity<Comment>().ToTable("comments");
         model.Entity<DisplayName>().ToTable("names").HasKey(n => n.Owner);
         model.Entity<Account>().ToTable("accounts");
+        model.Entity<AccountPassword>().ToTable("passwords").HasKey(p => p.AccountId);
         model.Entity<Session>().ToTable("sessions").HasKey(s => s.TokenHash);
         model.Entity<LoginCode>().ToTable("codes").HasKey(c => new { c.Email, c.TokenHash });
         model.Entity<OutboxMessage>().ToTable("outbox").HasKey(o => new { o.PlayerId, o.Tag });

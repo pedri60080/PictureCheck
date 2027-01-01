@@ -7,7 +7,7 @@ namespace PictureCheck.Api;
 
 public static class Endpoints
 {
-    private sealed record LoginBody(string? Email, string? Code);
+    private sealed record LoginBody(string? Email, string? Code, string? Password);
 
     private sealed record LogoutBody(string? Endpoint);
 
@@ -52,10 +52,15 @@ public static class Endpoints
             await accounts.SendCodeAsync((await request.JsonAsync<LoginBody>()).Email);
             return Done;
         });
+        api.MapPost("/login/password", async (HttpRequest request, Accounts accounts) =>
+        {
+            LoginBody body = await request.JsonAsync<LoginBody>();
+            return new { dropped = await accounts.LoginAsync(body.Email, body.Password) };
+        });
         api.MapPost("/login/verify", async (HttpRequest request, Accounts accounts) =>
         {
             LoginBody body = await request.JsonAsync<LoginBody>();
-            return new { dropped = await accounts.VerifyAsync(body.Email, body.Code) };
+            return new { dropped = await accounts.VerifyAsync(body.Email, body.Code, body.Password) };
         });
         api.MapPost("/logout", async (HttpRequest request, Accounts accounts) =>
         {

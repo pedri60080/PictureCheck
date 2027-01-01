@@ -49,6 +49,7 @@ public static class Schema
         "CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)",
         "CREATE TABLE IF NOT EXISTS names (owner TEXT PRIMARY KEY, name TEXT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS passwords (account_id TEXT PRIMARY KEY, hash TEXT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created INTEGER NOT NULL)",
         """
         CREATE TABLE IF NOT EXISTS codes (email TEXT NOT NULL, token_hash TEXT NOT NULL, code_hash TEXT NOT NULL,
