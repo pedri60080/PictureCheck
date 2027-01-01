@@ -11,7 +11,7 @@ const DATA_DIR = process.env.DATA_DIR || "data";
 const VERSION = process.env.APP_VERSION || "dev";
 const PUBLIC = join(import.meta.dirname, "../public");
 const TYPES = {
-  ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".ico": "image/x-icon", ".js": "text/javascript; charset=utf-8",
   ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".webmanifest": "application/manifest+json",
 };
 
