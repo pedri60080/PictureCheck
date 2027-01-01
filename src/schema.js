@@ -26,6 +26,8 @@ const STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word_id TEXT NOT NULL,
      player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)`,
+  // Oudere versies konden een score onder 0 zetten.
+  `UPDATE players SET score = 0 WHERE score < 0`,
 ];
 
 let ready;

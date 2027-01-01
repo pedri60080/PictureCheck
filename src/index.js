@@ -144,6 +144,7 @@ route("GET", "/groups/:id", async (c, id) => {
         id: p.id, playerId: p.player_id, created: p.created, inReview: i === 0, reviewAt: p.review_at,
         up: votes.filter((v) => v.up).length, down: votes.filter((v) => !v.up).length,
         myVote: mine ? !!mine.up : null, reports: reports.length, myReport: reports.includes(me.id),
+        penalty: R.penaltyFor(R.pointsFor(p.created - word.created)),
       };
     }));
   }
@@ -158,6 +159,7 @@ route("GET", "/groups/:id", async (c, id) => {
     const reports = w.photoId ? await reportsOn(db, w.photoId) : [];
     w.reports = reports.length;
     w.myReport = reports.includes(me.id);
+    if (w.status === "won") w.penalty = R.penaltyFor(w.points);
   }
   const now = Date.now();
   const next = open && R.nextPoints(now - word.created);
@@ -165,7 +167,6 @@ route("GET", "/groups/:id", async (c, id) => {
     now,
     // Voor elke fotograaf gelijk: alle actieve spelers behalve één.
     reportsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active").length - 1),
-    fakePenalty: R.FAKE_PENALTY,
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
     me: { id: me.id, isHost, push: !!me.push },
     canChoose: !open && (group.picker_id === me.id || (isHost && now - group.picker_since >= R.PICK_TIMEOUT)),

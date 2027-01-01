@@ -15,8 +15,6 @@ export const MAX_REQUESTS = 20;
 export const MAX_PHOTO_BYTES = 800_000;
 export const MAX_COMMENT = 300; // tekens
 
-export const FAKE_PENALTY = 50; // minpunten voor een foto die als fake is gemeld
-
 // Zoveel meldingen maken een foto fake: een derde van de andere spelers, maar minstens 2.
 // Met één andere speler is 1 genoeg, anders zou melden daar nooit werken.
 export const reportsNeeded = (others) => Math.max(1, Math.min(others, Math.max(2, Math.ceil(others / 3))));
@@ -30,19 +28,22 @@ export const LIMITS = {
 };
 
 // Hoe langer een woord openstaat, hoe moeilijker het blijkbaar is en hoe meer het oplevert.
-// Het eerste uur telt per kwartier: 1, 2, 3, 4. Het tweede uur is 6, daarna komt er elk uur 4 bij.
-// Het 19e uur is 75 en vanaf daar komt er elk uur 5 bij, tot 100 in het 24e uur.
-export function pointsFor(elapsed) {
-  if (elapsed < HOUR) return 1 + Math.floor(elapsed / (15 * MINUTE));
-  const hours = Math.floor(Math.min(elapsed, WORD_LIFETIME - 1) / HOUR); // hele uren die voorbij zijn
-  return hours < 18 ? 2 + 4 * hours : 75 + 5 * (hours - 18);
-}
-// Wanneer de punten weer stijgen en naar hoeveel, of null in het laatste uur.
+// Steeds grotere stappen, zodat de punten in de nacht niet te ver oplopen. [vanaf, punten]
+const POINTS = [
+  [0, 1], [15 * MINUTE, 2], [30 * MINUTE, 3], [45 * MINUTE, 4], [HOUR, 6], [2 * HOUR, 10], [4 * HOUR, 15],
+  [6 * HOUR, 20], [9 * HOUR, 26], [12 * HOUR, 33], [16 * HOUR, 41], [20 * HOUR, 50],
+];
+export const pointsFor = (elapsed) => POINTS.findLast(([from]) => elapsed >= from)?.[1] ?? POINTS[0][1];
+// Wanneer de punten weer stijgen en naar hoeveel, of null op het maximum.
 export function nextPoints(elapsed) {
-  const step = elapsed < HOUR ? 15 * MINUTE : HOUR;
-  const after = (Math.floor(elapsed / step) + 1) * step;
-  return after < WORD_LIFETIME ? { after, points: pointsFor(after) } : null;
+  const next = POINTS.find(([from]) => from > elapsed);
+  return next ? { after: next[0], points: next[1] } : null;
 }
+
+// Strafpunten voor een fake: wat de foto waard was, binnen deze grenzen. Een score komt nooit onder 0.
+export const MIN_PENALTY = 10;
+export const MAX_PENALTY = 25;
+export const penaltyFor = (points) => Math.min(MAX_PENALTY, Math.max(MIN_PENALTY, points));
 
 // voters = aantal actieve spelers behalve de fotograaf
 export function verdict(up, down, voters, age) {
