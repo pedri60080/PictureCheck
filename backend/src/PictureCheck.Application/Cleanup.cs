@@ -51,6 +51,8 @@ public sealed class Cleanup(GameDb db, IPhotoStore photos)
             await db.Photos.Where(p => old.Contains(p.Id)).ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, PhotoStatus.Gone));
         }
 
+        // Een account houdt zijn naam, ook zonder groepen. Van een toestel zonder groepen blijft er niets bewaard.
+        await db.Names.Where(n => !n.Owner.StartsWith("account:") && !db.Players.Any(p => p.TokenHash == n.Owner)).ExecuteDeleteAsync();
         long codes = now - Rules.CodeLifetime;
         await db.Codes.Where(c => c.Sent < codes).ExecuteDeleteAsync();
         string day = DateTimeOffset.FromUnixTimeMilliseconds(now - Rules.Day).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

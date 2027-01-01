@@ -3,6 +3,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
 
 import { Camera, CameraRequests } from './shared/camera';
 import { LanguageMenu } from './shared/language-menu';
+import { NameDialog } from './shared/name-dialog';
 import { Photos } from './core/photos';
 import { PhotoViewer } from './shared/photo-viewer';
 import { Session } from './core/session';
@@ -13,7 +14,16 @@ import { AccountMenu } from './shared/account-menu';
 
 @Component({
   selector: 'app-root',
-  imports: [AccountMenu, Camera, LanguageMenu, PhotoViewer, RouterLink, RouterOutlet, ShareDialog],
+  imports: [
+    AccountMenu,
+    Camera,
+    LanguageMenu,
+    NameDialog,
+    PhotoViewer,
+    RouterLink,
+    RouterOutlet,
+    ShareDialog,
+  ],
   template: `
     <header>
       <a routerLink="/">
@@ -36,6 +46,9 @@ import { AccountMenu } from './shared/account-menu';
     }
     @if (share.request(); as request) {
       <app-share-dialog [request]="request" />
+    }
+    @if (session.renaming()) {
+      <app-name-dialog />
     }
     <div id="toast" role="status" [hidden]="toast.message() === null">{{ toast.message() }}</div>
   `,

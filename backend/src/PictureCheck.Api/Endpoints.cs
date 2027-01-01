@@ -13,6 +13,8 @@ public static class Endpoints
 
     private sealed record CreateBody(string? Name, string? Player, bool? IsPublic, string? Turnstile);
 
+    private sealed record NameBody(string? Name);
+
     private sealed record PlayerBody(string? Player);
 
     private sealed record WordBody(string? Word);
@@ -65,6 +67,11 @@ public static class Endpoints
             await accounts.DeleteAsync();
             return Done;
         });
+        api.MapPost("/name", async (HttpRequest request, Accounts accounts) =>
+        {
+            await accounts.RenameAsync((await request.JsonAsync<NameBody>()).Name);
+            return Done;
+        });
         api.MapPost("/language", async (Groups groups) =>
         {
             await groups.SetLanguageAsync();
@@ -100,11 +107,6 @@ public static class Endpoints
         group.MapPost("/restart", async (string id, Groups groups) =>
         {
             await groups.RestartAsync(id);
-            return Done;
-        });
-        group.MapPost("/name", async (string id, HttpRequest request, Groups groups) =>
-        {
-            await groups.RenameAsync(id, (await request.JsonAsync<PlayerBody>()).Player);
             return Done;
         });
         group.MapPost("/push", async (string id, HttpRequest request, Groups groups) =>

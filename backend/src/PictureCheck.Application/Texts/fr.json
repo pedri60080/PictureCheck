@@ -17,7 +17,6 @@
   "error.joinLimit": "Trop d'inscriptions aujourd'hui.",
   "error.groupGone": "Ce groupe n'existe pas (ou plus).",
   "error.removed": "Tu as été retiré de ce groupe.",
-  "error.nameTaken": "Ce nom est déjà pris dans ce groupe.",
   "error.groupFull": "Ce groupe est complet.",
   "error.tooManyWaiting": "Trop de personnes attendent déjà.",
   "error.wordRunning": "Un sujet est déjà en cours : « {{word}} ».",

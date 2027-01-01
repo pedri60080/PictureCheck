@@ -15,6 +15,9 @@
             }}</span>
           </div>
         }
+        @if (session.account().name && !email()) {
+          <app-my-name />
+        }
       </section>
     }
     <div class="promo">

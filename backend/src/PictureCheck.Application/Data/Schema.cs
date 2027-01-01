@@ -2,8 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace PictureCheck.Application.Data;
 
-/// <summary>Het schema wordt bij de start aangemaakt als het er nog niet is. Het is gelijk aan dat van de Node-versie (v2),
-/// zodat bestaande groepen, spelers en foto's gewoon doorlopen.</summary>
+/// <summary>Het schema wordt bij de start aangemaakt als het er nog niet is. De tabellen van de Node-versie (v2)
+/// zijn gelijk gebleven, zodat bestaande groepen, spelers en foto's gewoon doorlopen.</summary>
 public static class Schema
 {
     private static readonly string[] Statements =
@@ -47,6 +47,7 @@ public static class Schema
           player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL)
         """,
         "CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)",
+        "CREATE TABLE IF NOT EXISTS names (owner TEXT PRIMARY KEY, name TEXT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, account_id TEXT NOT NULL, created INTEGER NOT NULL)",
         """

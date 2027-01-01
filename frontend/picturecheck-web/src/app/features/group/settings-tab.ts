@@ -7,8 +7,7 @@ import { Language } from '../../core/language';
 import { Player } from '../../core/models';
 import { Push } from '../../core/push';
 import { Session } from '../../core/session';
-import { save } from '../../core/storage';
-import { singleAction, Toast } from '../../core/toast';
+import { Toast } from '../../core/toast';
 import { Login } from '../../shared/login';
 import { GroupStore } from './group-store';
 
@@ -21,7 +20,6 @@ export class SettingsTab {
   protected readonly device = inject(Device);
   protected readonly language = inject(Language);
   protected readonly store = inject(GroupStore);
-  protected readonly action = singleAction();
   private readonly api = inject(Api);
   private readonly push = inject(Push);
   private readonly router = inject(Router);
@@ -29,21 +27,10 @@ export class SettingsTab {
   private readonly toast = inject(Toast);
 
   protected readonly config = resource({ loader: () => this.session.config() });
-  protected readonly myName = computed(() => this.store.nameOf(this.store.data().me.id));
   protected readonly others = computed(() => {
     const { players, me } = this.store.data();
     return players.filter((player) => player.id !== me.id);
   });
-
-  protected rename(player: string): void {
-    void this.action.run(async () => {
-      await this.api.post(`/groups/${this.store.id}/name`, { player });
-      save('pc_name', player.trim());
-      await this.store.refresh();
-      this.session.loadAccount().catch(() => {}); // de naam staat ook in het menu
-      this.toast.show(this.language.t('myName.saved'));
-    });
-  }
 
   protected togglePush(): void {
     const { id } = this.store;

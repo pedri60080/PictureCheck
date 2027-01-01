@@ -10,7 +10,7 @@ namespace PictureCheck.Application;
 
 /// <summary>Wat spelers in een groep kunnen doen.</summary>
 public sealed class Groups(
-    GameDb db, Caller caller, Accounts accounts, Guard guard, GameFlow flow, Members members, Cleanup cleanup, Notifier notifier,
+    GameDb db, Caller caller, Accounts accounts, Names names, Guard guard, GameFlow flow, Members members, Cleanup cleanup, Notifier notifier,
     PushDelivery push, IPhotoStore photos, TimeProvider time)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -32,6 +32,10 @@ public sealed class Groups(
         return await MemberAsync(groupId);
     }
 
+    // Wie al een naam heeft, hoeft hem niet opnieuw op te geven.
+    private async Task<string> NameAsync(string owner, string? input) =>
+        Names.Valid(string.IsNullOrWhiteSpace(input) ? await names.OfAsync(owner) : input);
+
     private async Task<(Player Me, Group Group)> HostAsync(string groupId)
     {
         (Player me, Group group) = await MemberAsync(groupId);
@@ -41,7 +45,7 @@ public sealed class Groups(
     public async Task<string> CreateAsync(string? name, string? player, bool isPublic, string? turnstile)
     {
         string owner = await accounts.IdentityAsync();
-        string groupName = Input.Clean(name, 40, "groupName"), playerName = Input.Clean(player, 20, "name");
+        string groupName = Input.Clean(name, 40, "groupName"), playerName = await NameAsync(owner, player);
         await guard.CheckBotAsync(turnstile);
         await guard.LimitAsync($"create:{await guard.IpKeyAsync()}", Rules.CreatePerIp, "createLimit");
         await guard.LimitAsync("create:all", Rules.CreateGlobal, "createLimitAll");
@@ -59,12 +63,13 @@ public sealed class Groups(
                 Id = playerId, GroupId = groupId, Name = playerName, TokenHash = owner, Status = PlayerStatus.Active, Joined = now,
             });
         });
+        await names.SetAsync(owner, playerName);
         return groupId;
     }
 
     public async Task<(string Status, bool Joined)> JoinAsync(string id, string? player)
     {
-        string owner = await accounts.IdentityAsync(), name = Input.Clean(player, 20, "name");
+        string owner = await accounts.IdentityAsync(), name = await NameAsync(owner, player);
         Group group = await db.Groups.FirstOrDefaultAsync(g => g.Id == id) ?? throw new GameException(404, "groupGone");
         Player? me = await db.Players.FirstOrDefaultAsync(p => p.GroupId == id && p.TokenHash == owner);
         if (me?.Status == PlayerStatus.Removed)
@@ -79,11 +84,6 @@ public sealed class Groups(
 
         await guard.LimitAsync($"join:{await guard.IpKeyAsync()}", Rules.JoinPerIp, "joinLimit");
         string status = group.IsPublic ? PlayerStatus.Pending : PlayerStatus.Active;
-        if (await IsNameTakenAsync(id, name, null))
-        {
-            throw new GameException(409, "nameTaken");
-        }
-
         if (await db.ActivePlayers(id).CountAsync() >= Rules.MaxPlayers)
         {
             throw new GameException(409, "groupFull");
@@ -96,9 +96,10 @@ public sealed class Groups(
 
         // Wie eerder zelf wegging, komt terug met zijn oude punten, maar sluit achteraan aan.
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES ({Input.NewId()}, {id}, {name}, {owner}, {status}, {time.Now()})
+            INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES ({Input.NewId()}, {id}, {await names.FreeAsync(id, name, me?.Id)}, {owner}, {status}, {time.Now()})
             ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined WHERE status = 'left'
             """);
+        await names.SetAsync(owner, name);
         if (group.IsPublic)
         {
             notifier.Only(group, group.HostId, "wantsIn", new() { ["name"] = name });
@@ -430,26 +431,6 @@ public sealed class Groups(
         }
     }
 
-    public async Task RenameAsync(string id, string? player)
-    {
-        (Player me, _) = await MemberAsync(id);
-        string name = Input.Clean(player, 20, "name");
-        bool renamed = await db.AtomicAsync(async () =>
-        {
-            if (await IsNameTakenAsync(id, name, me.Id))
-            {
-                return false;
-            }
-
-            await db.Players.Where(p => p.Id == me.Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.Name, name));
-            return true;
-        });
-        if (!renamed)
-        {
-            throw new GameException(409, "nameTaken");
-        }
-    }
-
     public async Task SetPushAsync(string id, JsonObject? subscription)
     {
         (Player me, _) = await MemberAsync(id);
@@ -494,8 +475,4 @@ public sealed class Groups(
         await HostAsync(id);
         await cleanup.DeleteGroupAsync(id);
     }
-
-    // Hoofdletters maken geen verschil.
-    private Task<bool> IsNameTakenAsync(string groupId, string name, string? except) => db.Players.AnyAsync(p => p.GroupId == groupId && p.Id != except
-        && p.Status != PlayerStatus.Removed && p.Status != PlayerStatus.Left && EF.Functions.Collate(p.Name, "NOCASE") == name);
 }

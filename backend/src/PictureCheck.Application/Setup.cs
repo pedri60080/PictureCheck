@@ -12,7 +12,7 @@ public static class Setup
         string connection = new SqliteConnectionStringBuilder { DataSource = database }.ToString();
         services.AddDbContext<GameDb>(options => options.UseSqlite(connection).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddSingleton<BackgroundJobs>().AddSingleton<Notifier>();
-        services.AddScoped<Caller>().AddScoped<Guard>().AddScoped<GameFlow>().AddScoped<Members>().AddScoped<Cleanup>().AddScoped<Accounts>()
+        services.AddScoped<Caller>().AddScoped<Guard>().AddScoped<GameFlow>().AddScoped<Members>().AddScoped<Names>().AddScoped<Cleanup>().AddScoped<Accounts>()
             .AddScoped<Groups>().AddScoped<GroupViews>().AddScoped<PushDelivery>().AddScoped<Upkeep>();
         return services;
     }

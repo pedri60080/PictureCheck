@@ -19,21 +19,6 @@
 </section>
 
 <section>
-  <h2>{{ language.t('myName.title') }}</h2>
-  <form (submit)="$event.preventDefault(); rename(name.value)">
-    <input
-      #name
-      type="text"
-      maxlength="20"
-      autocomplete="off"
-      [placeholder]="language.t('name')"
-      [value]="myName()"
-    />
-    <button class="big" [disabled]="action.busy()">{{ language.t('myName.save') }}</button>
-  </form>
-</section>
-
-<section>
   <h2>{{ language.t('device.title') }}</h2>
   <button class="big plain" type="button" (click)="togglePush()">
     {{ language.t(data.me.push ? 'device.pushOff' : 'device.pushOn') }}

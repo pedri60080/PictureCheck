@@ -40,6 +40,12 @@ export class AccountMenu {
       action: () => void this.router.navigateByUrl('/'),
     },
     {
+      id: 'name',
+      icon: 'badge',
+      label: this.language.t('myName.change'),
+      action: () => this.session.renaming.set(true),
+    },
+    {
       id: 'language',
       imageUrl: `/flag-${this.language.code()}.svg`,
       label: this.language.name(),

@@ -17,7 +17,6 @@
   "error.joinLimit": "Too many join attempts today.",
   "error.groupGone": "This group does not exist (any more).",
   "error.removed": "You have been removed from this group.",
-  "error.nameTaken": "That name is already taken in this group.",
   "error.groupFull": "This group is full.",
   "error.tooManyWaiting": "Too many people are already waiting.",
   "error.wordRunning": "There is already a topic: \"{{word}}\".",

@@ -1,5 +1,5 @@
 // Bewaard op het toestel. De sleutels zijn die van de eerdere versies, zodat iedereen dezelfde speler blijft.
-export type StorageKey = 'pc_token' | 'pc_name' | 'pc_lang' | 'pc_login' | `pc_seen:${string}`;
+export type StorageKey = 'pc_token' | 'pc_lang' | 'pc_login' | `pc_seen:${string}`;
 
 export function read(key: StorageKey): string | null {
   try {

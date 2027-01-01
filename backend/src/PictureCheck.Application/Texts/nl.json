@@ -17,7 +17,6 @@
   "error.joinLimit": "Te vaak aangemeld vandaag.",
   "error.groupGone": "Deze groep bestaat niet (meer).",
   "error.removed": "Je bent uit deze groep verwijderd.",
-  "error.nameTaken": "Die naam is al bezet in deze groep.",
   "error.groupFull": "Deze groep is vol.",
   "error.tooManyWaiting": "Er wachten al te veel mensen.",
   "error.wordRunning": "Er loopt al een onderwerp: \"{{word}}\".",

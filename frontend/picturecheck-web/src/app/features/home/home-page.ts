@@ -9,6 +9,7 @@ import { Config, MyGroup, OpenGroup } from '../../core/models';
 import { Session } from '../../core/session';
 import { LoadError } from '../../shared/load-error';
 import { Login } from '../../shared/login';
+import { MyName } from '../../shared/my-name';
 import { Reveal } from '../../shared/reveal';
 import { InstallHelp } from './install-help';
 import { NewGroup } from './new-group';
@@ -22,7 +23,7 @@ interface HomeData {
 /** De voorpagina: je eigen groepen bovenaan, daaronder het spel in het kort. */
 @Component({
   selector: 'app-home',
-  imports: [InstallHelp, LoadError, Login, NewGroup, Reveal, RouterLink],
+  imports: [InstallHelp, LoadError, Login, MyName, NewGroup, Reveal, RouterLink],
   templateUrl: './home-page.html',
 })
 export class HomePage {
