@@ -236,6 +236,9 @@ const steps = () => h("ol", { class: "steps" }, [
   ["👍", t("home.step3"), t("home.step3text")],
 ].map(([icon, title, text]) => h("li", {}, h("span", { class: "icon", "aria-hidden": "true" }, icon), h("h3", {}, title), h("p", {}, text))));
 
+// Een spelregel van één regel hoog; tik erop voor de uitleg. Door de gelijke naam staat er steeds één open.
+const rule = (title, ...text) => h("details", { name: "rule" }, h("summary", {}, title), text);
+
 // De voorpagina: je eigen groepen bovenaan, daaronder het spel in het kort.
 async function home() {
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
@@ -257,17 +260,15 @@ async function home() {
         h("figcaption", {}, h("strong", {}, t("home.exampleWord")), h("span", {}, "👍 4"), h("span", { class: "points" }, "+41")))),
     h("h2", {}, t("home.how")),
     steps(),
-    h("section", { class: "gamble" },
-      h("h2", {}, t("home.hold")),
-      h("p", {}, t("home.holdText")),
-      h("div", { class: "bars", role: "img", "aria-label": t("home.bars") },
-        [["a", 1, t("home.now")], ["b", 20, t("home.hours", { n: 4 })], ["c", 33, t("home.hours", { n: 8 })], ["d", 50, t("home.hours", { n: 13 })]].map(([size, points, label]) =>
-          h("div", {}, h("strong", {}, `${points}`), h("span", { class: `bar ${size}` }), h("span", { class: "muted" }, label))))),
-    h("div", { class: "facts" },
-      section(t("home.smart"), h("p", {}, t("home.smartText"))),
-      section(t("home.cheat"), h("p", {}, t("home.cheatText"))),
-      section(t("home.goal"), h("p", {}, t("home.goalText"))),
-      section(t("home.night"), h("p", {}, t("home.nightText")))),
+    h("section", { class: "rules" },
+      rule(t("home.hold"), h("p", {}, t("home.holdText")),
+        h("div", { class: "bars", role: "img", "aria-label": t("home.bars") },
+          [["a", 1, t("home.now")], ["b", 20, t("home.hours", { n: 4 })], ["c", 33, t("home.hours", { n: 8 })], ["d", 50, t("home.hours", { n: 13 })]].map(([size, points, label]) =>
+            h("div", {}, h("strong", {}, `${points}`), h("span", { class: `bar ${size}` }), h("span", { class: "muted" }, label))))),
+      rule(t("home.smart"), h("p", {}, t("home.smartText"))),
+      rule(t("home.cheat"), h("p", {}, t("home.cheatText"))),
+      rule(t("home.goal"), h("p", {}, t("home.goalText"))),
+      rule(t("home.night"), h("p", {}, t("home.nightText")))),
     reveal(t("home.start"), "", newGroup),
     others.length > 0 && section(t("home.open"), others.map((g) => h("div", { class: "row" },
       h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, tn("home.players", g.players))))),
