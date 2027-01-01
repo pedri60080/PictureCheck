@@ -210,6 +210,12 @@ try {
   assert.equal((await rename(bob, "Bobbie")).status, 200);
   assert.ok((await state2()).players.some((p) => p.name === "Bobbie"));
 
+  // Browsers zoeken het logo ook op deze vaste plekken, zonder de pagina te lezen.
+  for (const icon of ["apple-touch-icon.png", "apple-touch-icon-precomposed.png", "favicon.ico"]) {
+    const res = await fetch(`${base}/${icon}`);
+    assert.match(`${res.status} ${res.headers.get("content-type")}`, /^200 image\//, icon);
+  }
+
   // Zoekmachines: de voorpagina wel, de lijst met open groepen niet.
   assert.doesNotMatch(await (await fetch(base)).text(), /noindex/);
   const robots = await fetch(`${base}/robots.txt`);
