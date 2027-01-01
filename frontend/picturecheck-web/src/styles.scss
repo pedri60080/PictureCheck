@@ -8,7 +8,8 @@ html { @include mat.theme((color: mat.$violet-palette, typography: system-ui, de
 app-root, app-home, app-new-group, app-login, app-install-help, app-reveal, app-load-error,
 app-group, app-join, app-word-tab, app-current-word, app-choose-word, app-review-photo, app-voters, app-report-button,
 app-chat-tab, app-message, app-composer, app-thread, app-ranking-tab, app-settings-tab, app-account-menu,
-app-photo, app-photo-viewer, app-camera, app-share-dialog, app-rich-text, app-language-menu { display:contents; }
+app-photo, app-photo-viewer, app-camera, app-share-dialog, app-rich-text, app-language-menu,
+app-admin, app-admin-group, app-admin-card, app-admin-table { display:contents; }
 
 :root { --bg:#f6f4ff; --card:#fff; --text:#1d1740; --muted:#6a6490; --accent:#5b3fd6; --sun:#ffd23f; --line:#e4e0f5; color-scheme: light dark; }
 @media (prefers-color-scheme: dark) { :root { --bg:#14102b; --card:#1f1a3d; --text:#f1eeff; --muted:#a8a2cc; --accent:#8d74ff; --line:#322b5c; } }
@@ -99,7 +100,6 @@ body:has(.tabs) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
 .topic p { font-size:14px; }
 .topic button { flex-shrink:0; }
 .pic { display:grid; place-items:center; flex-shrink:0; width:52px; height:52px; border-radius:10px; object-fit:cover; background:var(--bg); font-size:24px; }
-.attempts + .messages { margin-top:12px; }
 .messages > button { align-self:center; }
 .chat .thread { flex:1; display:flex; flex-direction:column; justify-content:space-between; }
 .chat .composer { position:sticky; bottom:calc(env(safe-area-inset-bottom) + 62px); background:var(--bg); }
@@ -187,3 +187,24 @@ app-user-menu { --mat-sys-surface-container-low:transparent; --mat-sys-surface-c
 mr-toc-rail { position:fixed !important; z-index:4; left:max(0px, calc(50vw - 274px)); top:calc(env(safe-area-inset-top) + 120px); width:24px !important; height:55dvh; --mr-toc-rail-bar-width:8px; --mr-toc-rail-idle:var(--muted); --mr-toc-rail-max-height:55dvh; }
 .chat { padding-left:12px; }
 .topic h2 { scroll-margin-top:calc(env(safe-area-inset-top) + 90px); }
+main:has(app-admin, app-admin-group) { max-width:860px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:0 14px; margin-bottom:12px; }
+.card[open] { padding-bottom:10px; }
+.card summary { display:flex; justify-content:space-between; gap:12px; padding:13px 0; cursor:pointer; list-style:none; }
+.card summary::-webkit-details-marker { display:none; }
+.card summary::after { content:"+"; color:var(--accent); font-size:20px; font-weight:600; line-height:1.2; }
+.card[open] summary::after { content:"−"; }
+.card h2 { margin:0; min-width:0; overflow-wrap:anywhere; }
+.card p { margin:0 0 8px; }
+/* Past een tabel niet op een telefoon, dan schuift alleen de tabel opzij. */
+.table { overflow-x:auto; }
+app-admin-table + app-admin-table .table { margin-top:12px; }
+table { width:100%; border-collapse:collapse; font-size:14px; }
+th, td { padding:8px 12px 8px 0; text-align:left; vertical-align:top; }
+th { color:var(--muted); font-weight:600; white-space:nowrap; }
+td { border-top:1px solid var(--line); overflow-wrap:break-word; max-width:260px; }
+td a { color:var(--text); font-weight:600; }
+th button { padding:0; border-radius:4px; background:none; color:inherit; font-size:14px; }
+th[aria-sort] { color:var(--accent); }
+th[aria-sort=ascending] button::after { content:" ▲"; }
+th[aria-sort=descending] button::after { content:" ▼"; }

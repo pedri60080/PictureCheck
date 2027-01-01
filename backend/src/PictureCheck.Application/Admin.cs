@@ -4,8 +4,8 @@ using PictureCheck.Domain;
 
 namespace PictureCheck.Application;
 
-/// <summary>Wat de beheerder ziet: alle gebruikers en groepen, met onderwerpen, foto's en chats. Alleen kijken.</summary>
-public sealed class AdminViews(GameDb db, Accounts accounts)
+/// <summary>Wat de beheerder ziet en kan: alle gebruikers en groepen, met onderwerpen, foto's en chats. Hij kan alleen een hele groep verwijderen.</summary>
+public sealed class Admin(GameDb db, Accounts accounts, Cleanup cleanup)
 {
     public async Task<object> OverviewAsync()
     {
@@ -66,6 +66,18 @@ public sealed class AdminViews(GameDb db, Accounts accounts)
                 Comments = comments[w.Id].Select(c => new { c.Id, c.Text, c.Created, Name = names.GetValueOrDefault(c.PlayerId) }),
             }),
         };
+    }
+
+    /// <summary>Wist de groep voor iedereen, met alle foto's en Pinkies. Dit is niet terug te draaien.</summary>
+    public async Task DeleteGroupAsync(string id)
+    {
+        await RequireAdminAsync();
+        if (!await db.Groups.AnyAsync(g => g.Id == id))
+        {
+            throw new GameException(404, "groupGone");
+        }
+
+        await cleanup.DeleteGroupAsync(id);
     }
 
     private async Task RequireAdminAsync()

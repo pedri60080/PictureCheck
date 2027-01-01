@@ -1,5 +1,6 @@
-/** Hoe een speler erbij hoort; wie gewoon meedoet, krijgt geen toevoeging. */
+/** Hoe een speler erbij hoort. */
 export const MEMBER_STATUS = {
+  active: 'admin.status.active',
   pending: 'admin.status.pending',
   left: 'admin.status.left',
   removed: 'admin.status.removed',

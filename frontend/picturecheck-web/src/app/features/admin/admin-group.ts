@@ -1,13 +1,19 @@
-import { Component, inject, linkedSignal, resource, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Component, computed, inject, linkedSignal, resource, signal } from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Api } from '../../core/api';
 import { Language } from '../../core/language';
 import { AdminGroup, AdminWord } from '../../core/models';
 import { Session } from '../../core/session';
+import { singleAction } from '../../core/toast';
 import { LoadError } from '../../shared/load-error';
-import { Photo } from '../../shared/photo';
+import { AdminCard } from './admin-card';
+import { AdminTable, Column } from './admin-table';
 import { MEMBER_STATUS } from './member-status';
+
+type Player = AdminGroup['players'][number];
+type SentPhoto = AdminWord['photos'][number];
+type Comment = AdminWord['comments'][number];
 
 const PAGE = 20;
 
@@ -23,62 +29,33 @@ const PHOTO_STATUS = {
 /** Eén groep: de spelers, en per onderwerp de foto's en de chat. Het nieuwste staat bovenaan. */
 @Component({
   selector: 'app-admin-group',
-  imports: [LoadError, Photo, RouterLink],
+  imports: [AdminCard, AdminTable, LoadError, RouterLink],
   template: `
     @if (shown(); as group) {
       <p>
         <a routerLink="/admin">← {{ language.t('admin.title') }}</a>
       </p>
       <h1>{{ group.name }}</h1>
-      <section>
-        <h2>{{ language.t('admin.players') }}</h2>
-        <p class="muted">
-          {{ language.t(group.isPublic ? 'admin.open' : 'admin.private') }} ·
-          {{ language.date(group.created) }}
-        </p>
-        @for (player of group.players; track player.id) {
-          <div class="row">
-            <span>
-              {{ player.name }}{{ player.isHost ? ' ★' : '' }}
-              @if (player.status !== 'active') {
-                <span class="muted">({{ language.t(joined[player.status]) }})</span>
-              }
-            </span>
-            <span>{{ player.score }}</span>
-          </div>
-        }
-      </section>
+      <p class="muted">
+        {{ language.t(group.isPublic ? 'admin.open' : 'admin.private') }} ·
+        {{ language.date(group.created) }}
+      </p>
+      <app-admin-card
+        key="players"
+        [title]="language.t('admin.players') + ' (' + group.players.length + ')'"
+      >
+        <app-admin-table name="players" [columns]="playerColumns()" [rows]="group.players" />
+      </app-admin-card>
       @for (word of group.words; track word.id) {
-        <section>
-          <h2>{{ word.word }}</h2>
+        <app-admin-card [key]="word.id" [title]="word.word">
           <p class="muted">{{ result(word) }} · {{ language.date(word.created) }}</p>
-          <div class="attempts">
-            @for (photo of word.photos; track photo.id) {
-              @let maker = language.t('photo.of', { name: photo.name });
-              <div>
-                @if (photo.status !== 'gone') {
-                  <app-photo
-                    [group]="group.id"
-                    [photo]="photo.id"
-                    kind="thumb"
-                    [caption]="maker + ', ' + word.word"
-                  />
-                }
-                <strong>{{ photo.name }}</strong>
-                <span class="muted">{{ language.t(status[photo.status]) }}</span>
-                <span class="muted">{{ language.date(photo.created) }}</span>
-              </div>
-            }
-          </div>
-          <div class="messages">
-            @for (comment of word.comments; track comment.id) {
-              <div class="message">
-                <p class="muted">{{ comment.name }}, {{ language.date(comment.created) }}</p>
-                <p>{{ comment.text }}</p>
-              </div>
-            }
-          </div>
-        </section>
+          @if (word.photos.length) {
+            <app-admin-table name="photos" [columns]="photoColumns()" [rows]="word.photos" />
+          }
+          @if (word.comments.length) {
+            <app-admin-table name="comments" [columns]="commentColumns()" [rows]="word.comments" />
+          }
+        </app-admin-card>
       } @empty {
         <p class="muted center">{{ language.t('admin.none') }}</p>
       }
@@ -92,6 +69,14 @@ const PHOTO_STATUS = {
           {{ language.t('chat.older') }}
         </button>
       }
+      <button
+        class="big plain danger"
+        type="button"
+        [disabled]="action.busy()"
+        (click)="delete(group)"
+      >
+        {{ language.t('manage.deleteGroup') }}
+      </button>
     } @else if (data.error(); as error) {
       <app-load-error [message]="error.message" />
     } @else {
@@ -101,11 +86,11 @@ const PHOTO_STATUS = {
 })
 export class AdminGroupPage {
   protected readonly language = inject(Language);
-  protected readonly status = PHOTO_STATUS;
-  protected readonly joined = MEMBER_STATUS;
+  protected readonly action = singleAction();
   protected readonly page = PAGE;
   protected readonly size = signal(PAGE);
   private readonly api = inject(Api);
+  private readonly router = inject(Router);
   private readonly session = inject(Session);
   private readonly id = inject(ActivatedRoute).snapshot.params['id'] as string;
 
@@ -120,9 +105,63 @@ export class AdminGroupPage {
     computation: (now, before) => now ?? (this.data.error() ? undefined : before?.value),
   });
 
+  protected readonly playerColumns = computed<Column<Player>[]>(() => {
+    const t = this.language;
+    return [
+      { label: t.t('admin.col.name'), value: (player) => player.name },
+      { label: 'Pinkies', value: (player) => player.score },
+      {
+        label: t.t('admin.col.status'),
+        value: (player) => t.t(player.isHost ? 'admin.status.host' : MEMBER_STATUS[player.status]),
+      },
+    ];
+  });
+  protected readonly photoColumns = computed<Column<SentPhoto>[]>(() => {
+    const t = this.language;
+    return [
+      {
+        label: t.t('admin.col.photo'),
+        photo: (photo) =>
+          photo.status === 'gone'
+            ? null
+            : { group: this.id, id: photo.id, caption: t.t('photo.of', { name: photo.name }) },
+      },
+      { label: t.t('admin.col.name'), value: (photo) => photo.name },
+      { label: t.t('admin.col.result'), value: (photo) => t.t(PHOTO_STATUS[photo.status]) },
+      {
+        label: t.t('admin.col.time'),
+        value: (photo) => photo.created,
+        text: (photo) => t.date(photo.created),
+      },
+    ];
+  });
+  protected readonly commentColumns = computed<Column<Comment>[]>(() => {
+    const t = this.language;
+    return [
+      { label: t.t('admin.col.name'), value: (comment) => comment.name },
+      { label: t.t('admin.col.comment'), value: (comment) => comment.text },
+      {
+        label: t.t('admin.col.time'),
+        value: (comment) => comment.created,
+        text: (comment) => t.date(comment.created),
+      },
+    ];
+  });
+
   constructor() {
     scrollTo(0, 0);
     this.session.loadAccount().catch(() => {});
+  }
+
+  protected delete(group: AdminGroup): void {
+    // Groepen kunnen dezelfde naam hebben, dus de spelers staan erbij.
+    const players = group.players.map((player) => player.name).join(', ');
+    const question = this.language.t('manage.deleteConfirm');
+    if (!confirm(`${group.name} (${players})\n\n${question}`)) return;
+    void this.action.run(async () => {
+      await this.api.delete(`/admin/groups/${this.id}`);
+      await this.router.navigateByUrl('/admin');
+    });
   }
 
   protected result(word: AdminWord): string {
