@@ -11,6 +11,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 - Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker 50 minpunten en vervallen de punten van die foto. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
 - Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De schrijver en de spelleider kunnen een reactie verwijderen.
 - Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
+- Kiest de winnaar binnen 8 uur geen nieuw woord, dan mag de spelleider het ook doen.
 
 De getallen staan in `src/rules.js`.
 
