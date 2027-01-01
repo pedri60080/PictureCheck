@@ -343,7 +343,6 @@ function render(id, data) {
     rows.filter(([, list]) => list.length).map(([label, list]) => h("p", {}, `${label} ${names(list)}`)),
     withdraw && h("button", { class: "small plain", onclick: () => { openVotes.delete(key); withdraw(); } }, t("votes.withdraw")));
   const thumbs = (votes) => [["👍", true], ["👎", false]].map(([label, up]) => [label, votes.filter((v) => v.up === up).map((v) => v.playerId)]);
-  const silent = (maker, voted) => [t("votes.silent"), players.map((p) => p.id).filter((pid) => pid !== maker && !voted.includes(pid))];
   const reportButton = (photo, maker, { reports, reporters, myReport: mine, penalty }, won) => {
     const key = `fake:${photo}`, send = (fake) => act(`/photos/${photo}/report`, { method: "POST", json: { fake } });
     return [h("button", {
@@ -485,7 +484,7 @@ function render(id, data) {
         openVotes.add(word.id);
         refuse(true);
       } }, t("word.refuse", { n: word.refusals, needed: word.refusalsNeeded })),
-      word.refusers && ballot(word.id, [[t("votes.refusedBy"), word.refusers], silent(word.chosenBy, word.refusers)], word.myRefusal && word.canRefuse && (() => refuse(false))))));
+      word.refusers && ballot(word.id, [[t("votes.refusedBy"), word.refusers]], word.myRefusal && word.canRefuse && (() => refuse(false))))));
     if (word.held) parts.push(section(t("held.title"),
       image(id, word.held, "photo", t("held.caption", { word: word.word })),
       h("p", { class: "muted" }, t("held.info")),
@@ -531,11 +530,11 @@ function render(id, data) {
       image(id, p.id, "photo", t("photo.caption", { word: word.word, name: nameOf(p.playerId) })),
       !p.inReview ? h("p", { class: "muted" }, t("review.queue"))
         : [h("p", { class: "muted" }, t("review.question")),
-          own ? h("button", { class: "small plain", "aria-label": t("votes.who", { up: p.up, down: p.down }), "aria-expanded": String(openVotes.has(p.id)), onclick: () => toggleVotes(p.id) }, `👍 ${p.up}   👎 ${p.down}`)
+          own ? h("button", { class: "small plain", "aria-label": t("votes.who", { up: p.up, down: p.down }), "aria-expanded": String(openVotes.has(p.id)), disabled: !p.votes?.length, onclick: () => toggleVotes(p.id) }, `👍 ${p.up}   👎 ${p.down}`)
             : h("div", { class: "votes" },
               h("button", { class: p.myVote === true ? "on" : "plain", onclick: () => vote(true) }, `👍 ${p.up}`),
               h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`)),
-          p.votes && ballot(p.id, [...thumbs(p.votes), silent(p.playerId, p.votes.map((v) => v.playerId))])],
+          p.votes && ballot(p.id, thumbs(p.votes))],
       (!own || p.reports > 0) && h("div", { class: "fakes" }, reportButton(p.id, nameOf(p.playerId), p))));
   }
 

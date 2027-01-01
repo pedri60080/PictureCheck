@@ -19,6 +19,7 @@ export default {
   "photo.caption": "\"{{word}}\" van {{name}}",
   "photo.yours": "Jouw foto",
   "photo.of": "Foto van {{name}}",
+  "viewer.back": "Terug",
   "viewer.out": "Uitzoomen",
   "viewer.in": "Inzoomen",
 
@@ -114,7 +115,6 @@ export default {
   "alone": "Je bent nog alleen in deze groep.",
 
   "votes.withdraw": "Trek mijn stem in",
-  "votes.silent": "Nog niet gestemd:",
   "votes.reportedBy": "Gemeld door",
   "votes.refusedBy": "Afgekeurd door",
   "votes.who": "Wie stemde wat? {{up}} omhoog, {{down}} omlaag",

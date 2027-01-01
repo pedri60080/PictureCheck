@@ -1,11 +1,13 @@
 // Een foto groot bekijken: knijpen of scrollen om te zoomen, slepen om te schuiven, dubbeltik om te wisselen.
+// Terug kan met de knop onderaan, een tik op de foto en het terugveegje van de telefoon.
 import { h } from "./dom.js";
 import { t } from "./i18n.js";
 
 const MAX_ZOOM = 6;
+const DOUBLE_TAP = 300;
 
 export function openViewer(src, caption) {
-  let zoom = 1, x = 0, y = 0, lastTap = 0, moved = 0;
+  let zoom = 1, x = 0, y = 0, lastTap = 0, moved = 0, tap, listed = true;
   const fingers = new Map();
   const img = h("img", { src, alt: caption, draggable: "false" });
   const stage = h("div", { class: "stage" }, img);
@@ -53,9 +55,11 @@ export function openViewer(src, caption) {
   });
   const release = (e) => {
     if (!fingers.delete(e.pointerId) || fingers.size || e.type !== "pointerup" || moved > 10) return;
-    const double = e.timeStamp - lastTap < 350;
+    clearTimeout(tap);
+    const double = e.timeStamp - lastTap < DOUBLE_TAP;
     lastTap = double ? 0 : e.timeStamp;
     if (double) zoomTo(zoom > 1 ? 1 : 2.5, ...fromCenter(e));
+    else if (zoom === 1) tap = setTimeout(close, DOUBLE_TAP); // een losse tik sluit, tenzij er een tweede volgt
   };
   stage.addEventListener("pointerup", release);
   stage.addEventListener("pointercancel", release);
@@ -64,14 +68,22 @@ export function openViewer(src, caption) {
     zoomTo(zoom * Math.exp(-e.deltaY / 400), ...fromCenter(e));
   }, { passive: false });
 
-  const close = () => dialog.close();
-  const dialog = h("dialog", { class: "viewer", "aria-label": caption, onclose: () => {
-    removeEventListener("hashchange", close);
+  // Ruimt meteen op en wacht niet op het close-event, dat later kan komen. Escape loopt wel via dat event.
+  const close = () => {
+    if (!dialog.isConnected) return;
+    clearTimeout(tap);
+    removeEventListener("popstate", left);
     removeEventListener("resize", show);
+    dialog.close();
     dialog.remove();
-  } }, h("div", { class: "viewer-bar" }, h("strong", {}, caption), h("button", { "aria-label": t("viewer.out"), onclick: () => zoomTo(zoom / 1.5) }, "−"),
-    h("button", { "aria-label": t("viewer.in"), onclick: () => zoomTo(zoom * 1.5) }, "+"), h("button", { "aria-label": t("close"), onclick: close }, "✕")), stage);
-  addEventListener("hashchange", close);
+    if (listed) history.back();
+  };
+  const left = () => { listed = false; close(); }; // de stap in de geschiedenis is al weg
+  const dialog = h("dialog", { class: "viewer", "aria-label": caption, onclose: close }, h("strong", { class: "viewer-title" }, caption), stage, h("div", { class: "viewer-bar" },
+    h("button", { class: "viewer-back", onclick: close }, `← ${t("viewer.back")}`), h("button", { "aria-label": t("viewer.out"), onclick: () => zoomTo(zoom / 1.5) }, "−"),
+    h("button", { "aria-label": t("viewer.in"), onclick: () => zoomTo(zoom * 1.5) }, "+")));
+  history.pushState(null, "");
+  addEventListener("popstate", left);
   addEventListener("resize", show);
   document.body.append(dialog);
   dialog.showModal();
