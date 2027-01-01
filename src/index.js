@@ -378,6 +378,29 @@ route("GET", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
   return json(results.reverse());
 });
 
+// De doorlopende chat: de laatste woorden met hun reacties, het oudste woord eerst.
+route("GET", "/groups/:id/chat", async (c, id) => {
+  await member(c, id);
+  const db = c.env.DB;
+  const size = Math.min(Math.max(Math.trunc(Number(new URL(c.request.url).searchParams.get("words"))) || 20, 1), 500);
+  const words = (await db.prepare(
+    `SELECT w.id, w.word, w.status, w.points, b.name AS chosenBy, p.name AS winner,
+       (SELECT id FROM photos WHERE word_id = w.id AND created > ? AND status = CASE w.status WHEN 'fake' THEN 'fake' WHEN 'won' THEN 'approved' END
+        ORDER BY created DESC LIMIT 1) AS photoId
+     FROM words w LEFT JOIN players b ON b.id = w.chosen_by LEFT JOIN players p ON p.id = w.winner_id
+     WHERE w.group_id = ? ORDER BY w.created DESC, w.rowid DESC LIMIT ?`).bind(Date.now() - R.PHOTO_TTL, id, size + 1).all()).results;
+  const more = words.length > size;
+  if (more) words.pop();
+  const { results } = await db.prepare(
+    `SELECT * FROM (SELECT c.id, c.text, c.created, c.word_id AS wordId, c.player_id AS playerId, p.name,
+         ROW_NUMBER() OVER (PARTITION BY c.word_id ORDER BY c.created DESC, c.rowid DESC) AS nr
+       FROM comments c JOIN players p ON p.id = c.player_id
+       WHERE c.word_id IN (SELECT id FROM words WHERE group_id = ? ORDER BY created DESC, rowid DESC LIMIT ?))
+     WHERE nr <= 100 ORDER BY nr DESC`).bind(id, size).all();
+  const comments = Map.groupBy(results.map(({ nr, ...comment }) => comment), (comment) => comment.wordId);
+  return json({ more, words: words.reverse().map((w) => ({ ...w, comments: comments.get(w.id) ?? [] })) });
+});
+
 route("POST", "/groups/:id/words/:id/comments", async (c, id, wordId) => {
   const b = await body(c.request);
   const { me, group } = await member(c, id);
