@@ -59,7 +59,7 @@ route("GET", "/mine", async (c) => {
     `SELECT g.id, g.name, p.status,
        (SELECT w.word FROM words w WHERE w.group_id = g.id AND w.status = 'open' AND p.status = 'active' ORDER BY w.created DESC LIMIT 1) AS word
      FROM players p JOIN groups g ON g.id = p.group_id
-     WHERE p.token_hash = ? AND p.status != 'removed' ORDER BY g.active DESC`).bind(await tokenHash(c.request)).all();
+     WHERE p.token_hash = ? AND p.status NOT IN ('removed', 'left') ORDER BY g.active DESC`).bind(await tokenHash(c.request)).all();
   return json(results);
 });
 
@@ -100,17 +100,19 @@ route("POST", "/groups/:id/join", async (c, id) => {
   if (!group) fail(404, "Deze groep bestaat niet (meer).");
   const me = await db.prepare("SELECT status FROM players WHERE group_id = ? AND token_hash = ?").bind(id, hash).first();
   if (me?.status === "removed") fail(403, "Je bent uit deze groep verwijderd.");
-  if (me) return json({ status: me.status });
+  if (me && me.status !== "left") return json({ status: me.status });
   await limit(db, `join:${await ipKey(db, c.request)}`, R.LIMITS.joinPerIp, "Te vaak aangemeld vandaag.");
   const status = group.is_public ? "pending" : "active";
   const counts = await db.prepare(
     `SELECT COALESCE(SUM(status = 'active'), 0) AS active, COALESCE(SUM(status = 'pending'), 0) AS pending,
-       COALESCE(SUM(lower(name) = lower(?2) AND status != 'removed'), 0) AS same FROM players WHERE group_id = ?1`)
+       COALESCE(SUM(lower(name) = lower(?2) AND status NOT IN ('removed', 'left')), 0) AS same FROM players WHERE group_id = ?1`)
     .bind(id, name).first();
   if (counts.same) fail(409, "Die naam is al bezet in deze groep.");
   if (counts.active >= R.MAX_PLAYERS) fail(409, "Deze groep is vol.");
   if (status === "pending" && counts.pending >= R.MAX_REQUESTS) fail(409, "Er wachten al te veel mensen.");
-  await db.prepare("INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES (?, ?, ?, ?, ?, ?)")
+  // Wie eerder zelf wegging, komt terug met zijn oude punten, maar sluit achteraan aan.
+  await db.prepare(`INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined WHERE status = 'left'`)
     .bind(uuid(), id, name, hash, status, Date.now()).run();
   if (status === "pending")
     c.ctx.waitUntil(notify(c.env, group, { only: [group.host_id] }, `${name} wil meedoen.`));
@@ -142,7 +144,7 @@ route("GET", "/groups/:id", async (c, id) => {
   const db = c.env.DB;
   const isHost = group.host_id === me.id;
   const players = (await db.prepare(
-    "SELECT id, name, score, status FROM players WHERE group_id = ? AND status != 'removed' ORDER BY score DESC, joined")
+    "SELECT id, name, score, status FROM players WHERE group_id = ? AND status NOT IN ('removed', 'left') ORDER BY score DESC, joined")
     .bind(id).all()).results;
   const word = await currentWord(db, id);
   const open = word?.status === "open";
@@ -403,10 +405,41 @@ route("DELETE", "/groups/:id/comments/:id", async (c, id, commentId) => {
   return json({ ok: true });
 });
 
+// Haalt een speler uit de groep. Is het de spelleider, dan neemt de langst deelnemende speler het over.
+async function takeOut(c, group, playerId, status) {
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare("UPDATE players SET status = ?, push = NULL WHERE id = ? AND group_id = ?").bind(status, playerId, group.id),
+    db.prepare("UPDATE photos SET status = 'rejected' WHERE player_id = ? AND group_id = ? AND status IN ('pending', 'held')")
+      .bind(playerId, group.id),
+    db.prepare(`UPDATE groups SET host_id = COALESCE(
+        (SELECT id FROM players WHERE group_id = ?1 AND status = 'active' ORDER BY joined, rowid LIMIT 1), host_id)
+      WHERE id = ?1 AND host_id = ?2`).bind(group.id, playerId),
+    db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ? WHERE id = ? AND picker_id = ?")
+      .bind(Date.now(), group.id, playerId),
+  ]);
+  await tick(c.env, c.ctx, group.id); // met minder spelers zijn er minder stemmen nodig
+}
+
+route("POST", "/groups/:id/leave", async (c, id) => {
+  const { me, group } = await member(c, id);
+  const db = c.env.DB;
+  await takeOut(c, group, me.id, "left");
+  const left = await db.prepare("SELECT COUNT(*) AS n FROM players WHERE group_id = ? AND status = 'active'").bind(id).first();
+  if (!left.n) await deleteGroup(c.env, id);
+  else {
+    await touch(db, id);
+    const { host_id } = await db.prepare("SELECT host_id FROM groups WHERE id = ?").bind(id).first();
+    if (host_id !== group.host_id)
+      c.ctx.waitUntil(notify(c.env, group, { only: [host_id] }, `${me.name} is weg. Jij bent nu de spelleider.`, `${id}:spelleider`));
+  }
+  return json({ ok: true });
+});
+
 route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
   const b = await body(c.request);
   const { me, group } = await host(c, id);
-  if (playerId === me.id) fail(400, "Jezelf kun je niet verwijderen.");
+  if (playerId === me.id) fail(400, "Dit kan niet met jezelf.");
   const db = c.env.DB;
   if (b.action === "accept") {
     const n = await db.prepare("SELECT COUNT(*) AS n FROM players WHERE group_id = ? AND status = 'active'").bind(id).first();
@@ -415,14 +448,13 @@ route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
       .bind(playerId, id).run();
     await touch(db, id);
   } else if (b.action === "remove") {
-    await db.batch([
-      db.prepare("UPDATE players SET status = 'removed', push = NULL WHERE id = ? AND group_id = ?").bind(playerId, id),
-      db.prepare("UPDATE photos SET status = 'rejected' WHERE player_id = ? AND group_id = ? AND status IN ('pending', 'held')")
-        .bind(playerId, id),
-      db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ? WHERE id = ? AND picker_id = ?")
-        .bind(Date.now(), group.id, playerId),
-    ]);
-    await tick(c.env, c.ctx, id); // met minder spelers zijn er minder stemmen nodig
+    await takeOut(c, group, playerId, "removed");
+  } else if (b.action === "host") {
+    const res = await db.prepare(`UPDATE groups SET host_id = ?1 WHERE id = ?2 AND host_id = ?3
+        AND EXISTS (SELECT 1 FROM players WHERE id = ?1 AND group_id = ?2 AND status = 'active')`).bind(playerId, id, me.id).run();
+    if (!res.meta.changes) fail(409, "Deze speler doet niet mee.");
+    await touch(db, id);
+    c.ctx.waitUntil(notify(c.env, group, { only: [playerId] }, `${me.name} heeft jou spelleider gemaakt.`, `${id}:spelleider`));
   } else fail(400, "Onbekende actie.");
   return json({ ok: true });
 });
@@ -433,7 +465,7 @@ route("POST", "/groups/:id/name", async (c, id) => {
   const name = clean(b.player, 20, "je naam");
   const res = await c.env.DB.prepare(
     `UPDATE players SET name = ?1 WHERE id = ?2 AND NOT EXISTS
-       (SELECT 1 FROM players WHERE group_id = ?3 AND id != ?2 AND status != 'removed' AND lower(name) = lower(?1))`)
+       (SELECT 1 FROM players WHERE group_id = ?3 AND id != ?2 AND status NOT IN ('removed', 'left') AND lower(name) = lower(?1))`)
     .bind(name, me.id, id).run();
   if (!res.meta.changes) fail(409, "Die naam is al bezet in deze groep.");
   return json({ ok: true });

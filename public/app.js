@@ -470,11 +470,23 @@ function render(id, data) {
       h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
         me.push ? "Meldingen uitzetten" : "🔔 Meldingen aanzetten"),
       installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, "Zet op beginscherm")));
-  if (me.isHost) settings.push(section("Groep beheren",
-    players.filter((p) => p.id !== me.id).map((p) => h("div", { class: "row" }, h("span", {}, p.name),
-      h("button", { class: "small plain", "aria-label": `Verwijder ${p.name}`, onclick: () => {
-        if (confirm(`${p.name} uit de groep verwijderen?`)) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
-      } }, "Verwijder"))),
+  const others = players.filter((p) => p.id !== me.id);
+  const leave = h("button", { class: "big plain danger", onclick: () => {
+    if (confirm(others.length ? `${group.name} verlaten? Je doet dan niet meer mee.${me.isHost ? " De speler die het langst meedoet, wordt spelleider. Liever een ander? Wijs die dan eerst aan." : ""}`
+      : `Je bent de laatste speler. Als je ${group.name} verlaat, verdwijnt de groep met alle foto's en punten.`))
+      run(async () => { await api(`/groups/${id}/leave`, { method: "POST" }); location.hash = "#/"; });
+  } }, "Groep verlaten");
+  if (!me.isHost) settings.push(section("Stoppen", leave));
+  else settings.push(section("Groep beheren",
+    others.map((p) => h("div", { class: "row" }, h("span", {}, p.name),
+      h("div", { class: "actions" },
+        h("button", { class: "small plain", "aria-label": `Maak ${p.name} spelleider`, onclick: () => {
+          if (confirm(`${p.name} spelleider maken? Jij bent het dan niet meer.`)) act(`/players/${p.id}`, { method: "POST", json: { action: "host" } });
+        } }, "Maak spelleider"),
+        h("button", { class: "small plain", "aria-label": `Verwijder ${p.name}`, onclick: () => {
+          if (confirm(`${p.name} uit de groep verwijderen?`)) act(`/players/${p.id}`, { method: "POST", json: { action: "remove" } });
+        } }, "Verwijder")))),
+    leave,
     h("button", { class: "big plain danger", onclick: () => {
       if (confirm("Groep met alle foto's en punten verwijderen?"))
         run(async () => { await api(`/groups/${id}`, { method: "DELETE" }); location.hash = "#/"; });

@@ -258,6 +258,39 @@ try {
     assert.deepEqual([after.word, after.refused, after.canChoose], [null, "maan", true], kind);
   }
 
+  // Groep verlaten: de langst deelnemende speler neemt het over, en de laatste ruimt de groep op.
+  {
+    const [host, old, young] = [randomUUID(), randomUUID(), randomUUID()];
+    const u = `/groups/${(await call(host, "POST", "/groups", { name: "Weg", player: "Host" }, "8.8.8.8")).body.id}`;
+    await call(old, "POST", `${u}/join`, { player: "Oud" }, "8.8.8.8");
+    await call(young, "POST", `${u}/join`, { player: "Jong" }, "8.8.8.8");
+    const leave = async (who) => (await call(who, "POST", `${u}/leave`)).status;
+    assert.equal(await leave(randomUUID()), 403);
+    assert.equal(await leave(host), 200);
+    assert.equal((await call(host, "GET", u)).status, 403);
+    assert.deepEqual((await call(host, "GET", "/mine")).body, []);
+    assert.equal((await call(host, "GET", `${u}/invite`)).body.status, "left");
+    const seen = (await call(old, "GET", u)).body;
+    assert.deepEqual([seen.me.isHost, seen.canChoose, seen.players.map((p) => p.name)], [true, true, ["Oud", "Jong"]]);
+    assert.equal((await call(host, "POST", `${u}/join`, { player: "jong" }, "8.8.8.8")).status, 409, "naam bezet");
+    assert.equal((await call(host, "POST", `${u}/join`, { player: "Host" }, "8.8.8.8")).body.status, "active", "terugkomen mag");
+    assert.equal((await call(host, "GET", u)).body.me.isHost, false);
+    const appoint = async (who, target) => (await call(who, "POST", `${u}/players/${(await call(target, "GET", u)).body.me.id}`, { action: "host" })).status;
+    assert.equal(await appoint(young, young), 403, "alleen de spelleider wijst aan");
+    assert.equal(await appoint(old, old), 400);
+    assert.equal(await appoint(old, host), 200);
+    assert.deepEqual([(await call(old, "GET", u)).body.me.isHost, (await call(host, "GET", u)).body.me.isHost], [false, true]);
+    assert.equal(await appoint(host, old), 200);
+    await call(old, "POST", `${u}/words`, { word: "maan" });
+    await call(young, "POST", `${u}/words/${(await call(young, "GET", u)).body.word.id}/refuse`, { refuse: true });
+    assert.equal(await leave(host), 200);
+    assert.equal((await call(young, "GET", u)).body.refused, "maan", "stemming meteen herteld");
+    assert.equal(await leave(old), 200);
+    assert.equal((await call(young, "GET", u)).body.me.isHost, true);
+    assert.equal(await leave(young), 200);
+    assert.equal((await call(young, "GET", `${u}/invite`)).status, 404, "lege groep is weg");
+  }
+
   // Reacties: ook na afloop, alleen voor leden, verwijderen door de schrijver of de spelleider.
   const talk = `${url}/words/${done.history[0].id}/comments`;
   assert.equal((await call(bob, "POST", talk, { text: " Mooie   zwaan! " })).status, 201);
