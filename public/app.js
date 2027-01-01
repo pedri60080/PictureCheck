@@ -17,6 +17,8 @@ if (!token) store.set("pc_token", (token = newToken()));
 let config, timer, ticker, shown = "", generation = 0, installPrompt;
 const images = new Map();
 const threads = new Map(); // laatst opgehaalde reacties per woord
+const chats = new Map(); // laatst opgehaalde chat per groep
+const chatSize = new Map(); // hoeveel woorden de chat terugkijkt
 let tab = "word"; // het gekozen tabblad in een groep
 const drafts = new Map(); // tekst die nog niet verstuurd is, zodat verversen of wisselen van tabblad niets wist
 const openVotes = new Set(); // foto's en woorden waarbij je ziet wie wat stemde
@@ -286,28 +288,66 @@ function render(id, data) {
     : w.status === "fake" ? t("outcome.fake", { name: nameOf(w.winnerId), points: w.points, names: names(w.reporters) }) : w.status === "refused" ? t("outcome.refused", { names: names(w.refusers) }) : t("outcome.expired");
   const invite = () => h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, t("invite.share", { group: group.name }), true)) }, t("invite.button"));
   const toBottom = () => scrollTo(0, document.documentElement.scrollHeight);
-  const thread = (wordId, follow) => {
+  const bubble = (c) => h("div", { class: `message ${c.playerId === me.id ? "own" : ""}` },
+    h("p", { class: "muted" }, c.playerId === me.id ? when(c.created) : `${c.name}, ${when(c.created)}`,
+      (c.playerId === me.id || me.isHost) && h("button", { class: "delete", "aria-label": t("chat.delete", { name: c.name }), onclick: () => {
+        if (confirm(t("chat.deleteConfirm"))) act(`/comments/${c.id}`, { method: "DELETE" });
+      } }, "🗑️")),
+    h("p", {}, c.text));
+  const nothing = () => h("p", { class: "muted center" }, t("chat.empty"));
+  // Reacties bij één eerder woord, onder Ranking.
+  const thread = (wordId) => {
     const list = h("div", { class: "messages" });
     const draw = () => {
       const found = threads.get(wordId);
-      list.replaceChildren(...(found ?? []).map((c) => h("div", { class: `message ${c.playerId === me.id ? "own" : ""}` },
-        h("p", { class: "muted" }, c.playerId === me.id ? when(c.created) : `${c.name}, ${when(c.created)}`,
-          (c.playerId === me.id || me.isHost) && h("button", { class: "delete", "aria-label": t("chat.delete", { name: c.name }), onclick: () => {
-            if (confirm(t("chat.deleteConfirm"))) act(`/comments/${c.id}`, { method: "DELETE" });
-          } }, "🗑️")),
-        h("p", {}, c.text))));
-      if (found && !found.length) list.append(h("p", { class: "muted center" }, t("chat.empty")));
+      list.replaceChildren(...(found ?? []).map(bubble));
+      if (found && !found.length) list.append(nothing());
     };
     draw();
-    api(`/groups/${id}/words/${wordId}/comments`).then((found) => {
-      const more = found.length > (threads.get(wordId)?.length ?? 0);
-      threads.set(wordId, found);
+    api(`/groups/${id}/words/${wordId}/comments`).then((found) => { threads.set(wordId, found); draw(); }, () => {});
+    return h("div", { class: "thread" }, list, composer(wordId));
+  };
+  // Eén doorlopend gesprek: elk woord begint met een kaart, daaronder de reacties bij dat woord.
+  const conversation = (wordId) => {
+    const list = h("div", { class: "messages" });
+    const card = (w) => {
+      const photo = w.photoId && image(id, w.photoId, "pic", t("photo.caption", { word: w.word, name: w.winner }));
+      const [icon, result] = {
+        won: ["🏆", t("chat.won", { name: w.winner, points: w.points })], fake: ["🚩", t("chat.fake", { name: w.winner })],
+        refused: ["🚫", t("chat.refused")], expired: ["⌛", t("chat.expired")], open: ["📸", t("chat.open")],
+      }[w.status];
+      return h("div", { class: `topic ${w.status === "open" ? "current" : ""}` },
+        photo || h("span", { class: "pic", "aria-hidden": "true" }, icon),
+        h("div", {}, h("h2", {}, w.word),
+          h("p", { class: "muted" }, result, w.chosenBy && ` · ${t("chat.by", { name: w.chosenBy })}`)));
+    };
+    const draw = () => {
+      const found = chats.get(id);
+      if (!found) return;
+      list.replaceChildren(...[
+        found.more && h("button", { class: "small plain", onclick: () => { chatSize.set(id, found.words.length + 20); run(() => load(true)); } }, t("chat.older")),
+        ...found.words.flatMap((w) => [card(w), ...w.comments.map(bubble)]),
+        !found.words.at(-1)?.comments.length && nothing(),
+      ].filter(Boolean));
+    };
+    const load = (older) => api(`/groups/${id}/chat?words=${chatSize.get(id) ?? 20}`).then((found) => {
+      const before = chats.get(id), last = found.words.at(-1)?.comments.at(-1);
+      const page = document.documentElement, left = page.scrollHeight - scrollY; // afstand tot de onderkant
+      const mine = last?.playerId === me.id && last.id !== before?.words.at(-1)?.comments.at(-1)?.id;
+      chats.set(id, found);
       draw();
-      if (follow && more && tab === "chat") toBottom();
-    }, () => {});
+      if (tab !== "chat" || !list.isConnected) return;
+      if (older) scrollTo(0, page.scrollHeight - left); // je blijft bij hetzelfde bericht
+      else if (!before || mine || left - innerHeight < 80) toBottom(); // wie terugleest, blijft waar hij is
+    });
+    draw();
+    load().catch(() => {});
+    return h("div", { class: "thread" }, list, composer(wordId));
+  };
+  const composer = (wordId) => {
     const input = draft(wordId, field(t("chat.write"), 300));
     const send = h("button", {}, t("chat.send"));
-    return h("div", { class: "thread" }, list, h("form", { class: "composer", onsubmit: async (e) => {
+    return h("form", { class: "composer", onsubmit: async (e) => {
       e.preventDefault();
       send.disabled = true;
       await run(async () => {
@@ -318,7 +358,7 @@ function render(id, data) {
         await refresh();
       });
       send.disabled = false;
-    } }, input, send));
+    } }, input, send);
   };
   const parts = [], chat = [], ranking = [], settings = []; // de tabbladen
 
@@ -427,7 +467,7 @@ function render(id, data) {
   if (players.length < 2) parts.push(section("", h("p", { class: "center" }, t("alone")), invite()));
 
   // Na een ronde praat je door over het laatste woord.
-  chat.push(topic ? h("div", { class: "chat" }, h("h2", {}, word ? t("chat.about", { word: topic.word }) : t("chat.previous", { word: topic.word })), thread(topic.id, true))
+  chat.push(topic ? h("div", { class: "chat" }, conversation(topic.id))
     : section("", h("p", { class: "muted center" }, t("chat.none"))));
 
   const rank = (p) => {

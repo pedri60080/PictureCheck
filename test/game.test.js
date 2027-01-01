@@ -318,6 +318,19 @@ try {
   assert.deepEqual(list.map((c) => [c.name, c.text]), [["Bob", "Mooie zwaan!"], ["Cas", "Dank je"]]);
   assert.equal((await call(anna, "GET", url)).body.history.find((w) => w.id === done.history[0].id).comments, 2);
   assert.equal((await call(randomUUID(), "GET", talk)).status, 403);
+
+  // De chat loopt door over alle woorden, het oudste eerst, met de afloop van elk woord.
+  const chat = (await call(anna, "GET", `${url}/chat`)).body;
+  const past = (await call(anna, "GET", url)).body.history;
+  assert.equal(chat.more, false);
+  assert.deepEqual(chat.words.filter((w) => w.status !== "open").map((w) => w.id).slice(-past.length), past.map((w) => w.id).reverse());
+  const talked = chat.words.find((w) => w.id === done.history[0].id);
+  assert.deepEqual(talked.comments.map((c) => [c.name, c.text]), [["Bob", "Mooie zwaan!"], ["Cas", "Dank je"]]);
+  assert.deepEqual([talked.status, talked.photoId], (({ status, photoId }) => [status, photoId])(past.find((w) => w.id === talked.id)));
+  assert.ok(talked.chosenBy && talked.winner);
+  const short = (await call(anna, "GET", `${url}/chat?words=1`)).body;
+  assert.deepEqual([short.more, short.words.map((w) => w.id)], [chat.words.length > 1, [chat.words.at(-1).id]]);
+  assert.equal((await call(randomUUID(), "GET", `${url}/chat`)).status, 403);
   assert.equal((await call(bob, "POST", talk, { text: "x".repeat(301) })).status, 400);
   assert.equal((await call(bob, "POST", talk, { text: " " })).status, 400);
   assert.equal((await call(bob, "POST", `${url}/words/${randomUUID()}/comments`, { text: "hoi" })).status, 404);
