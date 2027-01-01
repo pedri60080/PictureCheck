@@ -246,7 +246,6 @@ export default {
   "account.other": "Nieuwe code of ander adres",
   "account.welcome": "Gelukt! Je bent ingelogd.",
   "account.dropped": "Je bent ingelogd. Je deed dubbel mee in {{groups}}. Daar speel je verder als de speler van je account.",
-  "account.as": "Ingelogd als {{email}}",
   "account.logout": "Uitloggen",
   "account.delete": "Account verwijderen",
   "account.deleteConfirm": "Je account verwijderen? Je verlaat al je groepen en je e-mailadres en naam worden gewist. Dit kun je niet terugdraaien.",

@@ -245,7 +245,6 @@ export default {
   "account.other": "New code or other address",
   "account.welcome": "Done! You're logged in.",
   "account.dropped": "You're logged in. You were in {{groups}} twice. You continue there as the player from your account.",
-  "account.as": "Logged in as {{email}}",
   "account.logout": "Log out",
   "account.delete": "Delete account",
   "account.deleteConfirm": "Delete your account? You will leave all your groups, and your email address and name will be erased. This cannot be undone.",

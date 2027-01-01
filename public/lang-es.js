@@ -245,7 +245,6 @@ export default {
   "account.other": "Otro código u otra dirección",
   "account.welcome": "¡Listo! Has iniciado sesión.",
   "account.dropped": "Has iniciado sesión. Participabas dos veces en {{groups}}. Allí sigues con el jugador de tu cuenta.",
-  "account.as": "Sesión iniciada como {{email}}",
   "account.logout": "Cerrar sesión",
   "account.delete": "Eliminar cuenta",
   "account.deleteConfirm": "¿Eliminar tu cuenta? Saldrás de todos tus grupos y se borrarán tu correo y tu nombre. No se puede deshacer.",
