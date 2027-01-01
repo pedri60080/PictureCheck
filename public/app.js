@@ -324,17 +324,20 @@ function render(id, data) {
       ticker = setInterval(tick, 1000);
       tick();
     }
-    parts.push(h("section", { class: "hero" },
+    // Ligt er een foto, dan gaat het om het oordeel: de tijd alleen nog klein, voor wie zelf nog kan insturen.
+    const judging = photos.length > 0;
+    parts.push(h("section", { class: `hero ${judging ? "compact" : ""}` },
       h("p", { class: "muted center" }, `Gekozen door ${nameOf(word.chosenBy)}`),
       h("p", { class: "word" }, word.word),
-      left > 0 ? [h("div", { class: "stats" },
+      left > 0 && judging ? (word.canSubmit || word.held) && h("p", { class: "muted center" }, `Insturen kan nog: ${word.points} ${word.points === 1 ? "punt" : "punten"}, nog `, timeLeft)
+        : left > 0 ? [h("div", { class: "stats" },
         h("p", {}, h("strong", {}, `${word.points}`), word.points === 1 ? "punt waard" : "punten waard"),
         h("p", {}, timeLeft, "te gaan")),
         h("p", { class: "muted center" }, word.next ? [`${word.next.points} punten waard over `, nextUp] : "Meer punten wordt het niet")]
         : h("p", { class: "muted center" }, "De tijd is om, de foto's worden nog beoordeeld"),
-      word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
+      word.canSubmit && h("button", { class: `big ${judging ? "plain" : ""}`, onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
-      word.chosenBy === me.id && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`),
+      word.chosenBy === me.id && !judging && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`),
       word.chosenBy === me.id && word.refusals > 0 && h("p", { class: "muted center" }, `🚫 ${word.refusals} van ${data.reportsNeeded} stemmen om dit woord af te keuren.`),
       word.canRefuse && h("p", { class: "center refuse" }, h("button", { class: `small ${word.myRefusal ? "on" : "plain"}`, "aria-pressed": String(word.myRefusal), onclick: () => {
         if (word.myRefusal || confirm(`"${word.word}" afkeuren? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "stem" : "stemmen"} vervalt het woord en mag iedereen een nieuw woord kiezen. De eerste wint.${word.held ? " Je bewaarde foto telt dan niet meer." : ""}`))
