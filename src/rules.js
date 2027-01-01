@@ -20,6 +20,11 @@ export const EMPTY_GROUP_TTL = 2 * DAY;
 export const IDLE_GROUP_TTL = 90 * DAY;
 export const PHOTO_TTL = 30 * DAY;
 
+// Inloggen met een code per e-mail.
+export const CODE_LIFETIME = 10 * MINUTE;
+export const CODE_TRIES = 5;
+export const CODE_WAIT = MINUTE; // zo lang tussen twee codes
+
 export const MAX_PLAYERS = 30;
 export const MAX_REQUESTS = 20;
 export const MAX_PHOTO_BYTES = 800_000;
@@ -40,6 +45,9 @@ export const LIMITS = {
   joinPerIp: 20,
   photosPerPlayer: 60,
   commentsPerPlayer: 200,
+  mailPerIp: 20,
+  mailPerAddress: 10,
+  mailGlobal: 400, // Gmail stopt bij ongeveer 500 per dag
 };
 
 // Hoe langer een woord openstaat, hoe moeilijker het blijkbaar is en hoe meer het oplevert.

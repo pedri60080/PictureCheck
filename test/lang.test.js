@@ -23,7 +23,7 @@ const used = new Set([...client.matchAll(/\b(?:t|rich)\("([\w.]+)"/g)].map((m) =
 for (const [, key] of client.matchAll(/\btn\("([\w.]+)"/g)) used.add(`${key}.one`).add(`${key}.other`);
 assert.deepEqual([...used].sort(), Object.keys(tables["../public/lang-"]).sort(), "schermteksten: niets mist en niets is ongebruikt");
 
-const server = ["index", "guard", "game", "util"].map((f) => read(`../src/${f}.js`)).join("\n");
+const server = ["index", "account", "members", "guard", "game", "util"].map((f) => read(`../src/${f}.js`)).join("\n");
 for (const key of Object.keys(tables["../src/lang/"])) {
   const name = key.replace(/^(error|push)\./, "").replace(/^empty\./, "");
   assert.ok(server.includes(`"${name}"`) || server.includes(`error.${name}`), `ongebruikt: ${key}`);

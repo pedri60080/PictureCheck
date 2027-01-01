@@ -1,6 +1,6 @@
 import { ensureSchema } from "./schema.js";
 import * as R from "./rules.js";
-import { HttpError, fail, json, uuid, sha256, clean } from "./util.js";
+import { HttpError, fail, json, uuid, clean } from "./util.js";
 import { checkTurnstile, ipKey, limit } from "./guard.js";
 import { validSubscription } from "./push.js";
 import { langOf, translate } from "./i18n.js";
@@ -8,21 +8,17 @@ import { deliverWaiting, notify, vapidKeys } from "./notify.js";
 import { anyoneChooses, currentWord, judgeReports, pendingPhotos, tick, worth } from "./game.js";
 import { afterPlay, DEFAULT_ZONE, nightsBetween, nightUntil, playTime, validZone } from "./clock.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
+import { leaveGroup, takeOut } from "./members.js";
+import { accountOf, identity, login, logout, removeAccount, verify } from "./account.js";
 
 const ID = "([0-9a-f-]{36})";
 const routes = [];
 const route = (method, path, handler) => routes.push([method, new RegExp(`^/api${path.replaceAll(":id", ID)}$`), handler]);
 
-async function tokenHash(request) {
-  const token = (request.headers.get("authorization") || "").replace(/^Bearer /, "");
-  if (!/^[0-9a-f-]{36}$/.test(token)) fail(401, "unknownPlayer");
-  return sha256(token);
-}
-
 // De speler moet actief lid zijn van de groep.
 async function member(c, groupId) {
   const me = await c.env.DB.prepare("SELECT * FROM players WHERE group_id = ? AND token_hash = ?")
-    .bind(groupId, await tokenHash(c.request)).first();
+    .bind(groupId, await identity(c)).first();
   if (!me || me.status !== "active") fail(403, "notMember");
   const group = await c.env.DB.prepare("SELECT * FROM groups WHERE id = ?").bind(groupId).first();
   return { me, group };
@@ -45,7 +41,18 @@ route("GET", "/config", async (c) =>
     vapid: (await vapidKeys(c.env.DB)).publicKey,
     // Feature flag voor de testfase: alleen de waarde "false" laat ook bestaande foto's toe.
     cameraRequired: c.env.CAMERA_REQUIRED !== "false",
+    mail: !!c.env.MAIL, // kan iemand inloggen met een code per e-mail?
   }));
+
+// Een account is optioneel: het bewaart je spelers onder een e-mailadres.
+route("GET", "/me", async (c) => json({ email: (await accountOf(c))?.email ?? null }));
+route("POST", "/login", async (c) => { await login(c, (await body(c.request)).email); return json({ ok: true }); });
+route("POST", "/login/verify", async (c) => {
+  const b = await body(c.request);
+  return json({ dropped: await verify(c, b.email, b.code) });
+});
+route("POST", "/logout", async (c) => { await logout(c, (await body(c.request)).endpoint); return json({ ok: true }); });
+route("DELETE", "/account", async (c) => { await removeAccount(c); return json({ ok: true }); });
 
 // Open groepen, voor de openbare lijst. Alleen naam en aantal spelers.
 route("GET", "/public", async (c) => {
@@ -62,13 +69,13 @@ route("GET", "/mine", async (c) => {
     `SELECT g.id, g.name, p.status,
        (SELECT w.word FROM words w WHERE w.group_id = g.id AND w.status = 'open' AND p.status = 'active' ORDER BY w.created DESC LIMIT 1) AS word
      FROM players p JOIN groups g ON g.id = p.group_id
-     WHERE p.token_hash = ? AND p.status NOT IN ('removed', 'left') ORDER BY g.active DESC`).bind(await tokenHash(c.request)).all();
+     WHERE p.token_hash = ? AND p.status NOT IN ('removed', 'left') ORDER BY g.active DESC`).bind(await identity(c)).all();
   return json(results);
 });
 
 route("POST", "/groups", async (c) => {
   const b = await body(c.request);
-  const hash = await tokenHash(c.request);
+  const hash = await identity(c);
   const name = clean(b.name, 40, "groupName");
   const player = clean(b.player, 20, "name");
   await checkTurnstile(c.env, c.request, b.turnstile);
@@ -90,14 +97,14 @@ route("GET", "/groups/:id/invite", async (c, id) => {
   const group = await c.env.DB.prepare("SELECT name, is_public FROM groups WHERE id = ?").bind(id).first();
   if (!group) fail(404, "groupGone");
   const me = await c.env.DB.prepare("SELECT status FROM players WHERE group_id = ? AND token_hash = ?")
-    .bind(id, await tokenHash(c.request)).first();
+    .bind(id, await identity(c)).first();
   return json({ name: group.name, isPublic: !!group.is_public, status: me?.status ?? null });
 });
 
 route("POST", "/groups/:id/join", async (c, id) => {
   const db = c.env.DB;
   const b = await body(c.request);
-  const hash = await tokenHash(c.request);
+  const hash = await identity(c);
   const name = clean(b.player, 20, "name");
   const group = await db.prepare("SELECT * FROM groups WHERE id = ?").bind(id).first();
   if (!group) fail(404, "groupGone");
@@ -229,7 +236,7 @@ route("GET", "/groups/:id", async (c, id) => {
     // Voor elke foto gelijk: alle actieve spelers behalve de maker.
     reportsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active").length - 1),
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
-    me: { id: me.id, isHost, push: !!me.push },
+    me: { id: me.id, isHost, push: !!me.push, email: (await accountOf(c))?.email ?? null },
     canChoose: !open && mayChoose(word, group, me, now),
     // Waarom iedereen nu mag kiezen: het woord is afgekeurd of niet gehaald, of wie aan de beurt is wacht te lang.
     race: !open && ["refused", "expired"].includes(word?.status) ? { why: word.status, word: word.word } : anyone ? { why: "late" } : null,
@@ -469,34 +476,9 @@ route("DELETE", "/groups/:id/comments/:id", async (c, id, commentId) => {
   return json({ ok: true });
 });
 
-// Haalt een speler uit de groep. Is het de spelleider, dan neemt de langst deelnemende speler het over.
-async function takeOut(c, group, playerId, status) {
-  const db = c.env.DB;
-  await db.batch([
-    db.prepare("UPDATE players SET status = ?, push = NULL WHERE id = ? AND group_id = ?").bind(status, playerId, group.id),
-    db.prepare("UPDATE photos SET status = 'late' WHERE player_id = ? AND group_id = ? AND status IN ('pending', 'held')")
-      .bind(playerId, group.id),
-    db.prepare(`UPDATE groups SET host_id = COALESCE(
-        (SELECT id FROM players WHERE group_id = ?1 AND status = 'active' ORDER BY joined, rowid LIMIT 1), host_id)
-      WHERE id = ?1 AND host_id = ?2`).bind(group.id, playerId),
-    db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ?, picker_open = 0 WHERE id = ? AND picker_id = ?")
-      .bind(Date.now(), group.id, playerId),
-  ]);
-  await tick(c.env, c.ctx, group.id); // met minder spelers zijn er minder stemmen nodig
-}
-
 route("POST", "/groups/:id/leave", async (c, id) => {
   const { me, group } = await member(c, id);
-  const db = c.env.DB;
-  await takeOut(c, group, me.id, "left");
-  const left = await db.prepare("SELECT COUNT(*) AS n FROM players WHERE group_id = ? AND status = 'active'").bind(id).first();
-  if (!left.n) await deleteGroup(c.env, id);
-  else {
-    await touch(db, id);
-    const { host_id } = await db.prepare("SELECT host_id FROM groups WHERE id = ?").bind(id).first();
-    if (host_id !== group.host_id)
-      c.ctx.waitUntil(notify(c.env, group, { only: [host_id] }, "hostLeft", { name: me.name }, `${id}:spelleider`));
-  }
+  await leaveGroup(c, group, me);
   return json({ ok: true });
 });
 
@@ -547,7 +529,7 @@ route("POST", "/groups/:id/push", async (c, id) => {
 // Andere taal gekozen: ook de meldingen die al aanstaan.
 route("POST", "/language", async (c) => {
   await c.env.DB.prepare("UPDATE players SET push = json_set(push, '$.lang', ?) WHERE token_hash = ? AND push IS NOT NULL")
-    .bind(langOf(c.request), await tokenHash(c.request)).run();
+    .bind(langOf(c.request), await identity(c)).run();
   return json({ ok: true });
 });
 

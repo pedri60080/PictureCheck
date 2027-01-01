@@ -109,8 +109,8 @@ async function share(url, title, whatsapp = false) {
 // Een knop die pas na een tik plaatsmaakt voor het onderdeel zelf.
 function reveal(label, cls, build, close = t("cancel")) {
   const button = h("button", { class: `big reveal ${cls}`, onclick: () => {
-    const panel = build(h("button", { class: "big plain", type: "button", onclick: () => { panel.replaceWith(button); button.focus(); } }, close));
-    button.replaceWith(panel);
+    button.replaceWith(build(h("button", { class: "big plain", type: "button",
+      onclick: (e) => { e.target.closest("section").replaceWith(button); button.focus(); } }, close)));
   } }, label);
   return button;
 }
@@ -145,24 +145,90 @@ const saveLink = () => h("button", { class: "plain small", type: "button",
 
 // Op een iPhone heeft de app op het beginscherm een eigen opslag. Wie al speelt, heeft daar de herstellink nodig.
 const rich = (key) => t(key).split("**").map((part, i) => (i % 2 ? h("strong", {}, part) : part)); // **vet**
-const iphoneHelp = (playing) => (close) => section(t("iphone.title"), h("ol", { class: "guide" },
-  playing && h("li", {}, t("iphone.copy"), h("br"), saveLink()),
+const iphoneHelp = (playing, email) => (close) => section(t("iphone.title"), h("ol", { class: "guide" },
+  config.mail ? playing && !email && h("li", {}, t("iphone.account")) : playing && h("li", {}, t("iphone.copy"), h("br"), saveLink()),
   h("li", {}, rich("iphone.safari")),
   h("li", {}, rich("iphone.share")),
   h("li", {}, rich("iphone.add")),
-  playing && h("li", {}, rich("iphone.restore"))),
+  config.mail ? (playing || email) && h("li", {}, rich("iphone.login")) : playing && h("li", {}, rich("iphone.restore"))),
   h("p", { class: "muted" }, t("iphone.done")), close);
 
 function restorePlayer(cancel) {
   const link = field(t("restore.paste"), 200);
-  return section(t("restore.title"), h("p", { class: "muted" }, t("restore.info")),
-    saveLink(),
+  return section(t("restore.title"), !config.mail && [h("p", { class: "muted" }, t("restore.info")), saveLink()],
     form(t("restore.title"), async () => {
       const found = link.value.match(/#\/herstel\/([0-9a-f-]{36})/);
       if (!found) throw new Error(t("restore.invalid"));
       location.hash = `#/herstel/${found[1]}`;
     }, link), cancel);
 }
+
+// Inloggen met een code per e-mail. Een iPhone kan de app sluiten terwijl je je mail opent, dus de stap wordt bewaard.
+const CODE_TIME = 10 * 60_000;
+let codeFor = "";
+{
+  const [sent, email] = (store.get("pc_login") || "").split(" ");
+  if (email && Date.now() - sent < CODE_TIME) codeFor = email;
+}
+const waitForCode = (email) => {
+  codeFor = email;
+  store.set("pc_login", email && `${Date.now()} ${email}`);
+};
+function forgetPlayer() {
+  images.clear();
+  chats.clear();
+  threads.clear();
+  drafts.clear();
+}
+function accountSection(email, done, cancel) {
+  const again = () => panel.replaceWith(panel = accountSection(email, done, cancel));
+  const input = (key, label, max, options) => {
+    const el = draft(key, field(label, max));
+    for (const [name, value] of Object.entries({ "aria-label": label, autocapitalize: "off", spellcheck: "false", ...options })) el.setAttribute(name, value);
+    return el;
+  };
+  let panel;
+  if (email) {
+    panel = section(t("account.title"), h("p", {}, t("account.as", { email })),
+      h("button", { class: "big plain", onclick: () => run(async () => {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        const sub = await reg?.pushManager?.getSubscription();
+        await api("/logout", { method: "POST", json: { endpoint: sub?.endpoint } });
+        store.set("pc_token", (token = newToken()));
+        forgetPlayer();
+        toHome();
+      }) }, t("account.logout")),
+      h("button", { class: "big plain danger", onclick: () => confirm(t("account.deleteConfirm")) && run(async () => {
+        await api("/account", { method: "DELETE" });
+        store.set("pc_token", (token = newToken()));
+        forgetPlayer();
+        toHome();
+        toast(t("account.deleted"));
+      }) }, t("account.delete")));
+  } else if (codeFor) {
+    const code = input("login:code", t("account.code"), 7, { inputmode: "numeric", autocomplete: "one-time-code" });
+    panel = section(t("account.title"), h("p", {}, t("account.sent", { email: codeFor })),
+      form(t("account.login"), async () => {
+        const { dropped } = await api("/login/verify", { method: "POST", json: { email: codeFor, code: code.value } });
+        waitForCode("");
+        code.value = "";
+        forgetPlayer();
+        await done();
+        toast(dropped.length ? t("account.dropped", { groups: dropped.join(", ") }) : t("account.welcome"));
+      }, code),
+      h("button", { class: "big plain", onclick: () => { waitForCode(""); drafts.delete("login:code"); again(); } }, t("account.other")));
+  } else {
+    const address = input("login:email", t("account.email"), 254, { inputmode: "email", autocomplete: "email" });
+    panel = section(t("account.title"), h("p", { class: "muted" }, t("account.info")),
+      form(t("account.send"), async () => {
+        await api("/login", { method: "POST", json: { email: address.value } });
+        waitForCode(address.value.trim());
+        again();
+      }, address), cancel);
+  }
+  return panel;
+}
+const toHome = () => (location.hash && location.hash !== "#/" ? (location.hash = "#/") : navigate());
 
 const steps = () => h("ol", { class: "steps" }, [
   ["💡", t("home.step1"), t("home.step1text")],
@@ -174,7 +240,7 @@ const steps = () => h("ol", { class: "steps" }, [
 async function home() {
   const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const gen = generation;
-  const [mine, open] = await Promise.all([api("/mine"), api("/public").catch(() => [])]); // zoekmachines mogen /public niet lezen
+  const [mine, open, { email }] = await Promise.all([api("/mine"), api("/public").catch(() => []), config.mail ? api("/me") : {}]); // zoekmachines mogen /public niet lezen
   if (gen !== generation) return;
   const others = open.filter((g) => !mine.some((m) => m.id === g.id));
   app.replaceChildren(h("div", { class: "home" },
@@ -205,8 +271,12 @@ async function home() {
     reveal(t("home.start"), "", newGroup),
     others.length > 0 && section(t("home.open"), others.map((g) => h("div", { class: "row" },
       h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, tn("home.players", g.players))))),
-    !installed && reveal(t("iphone.button"), "plain", iphoneHelp(mine.length > 0), t("close")),
-    reveal(t("restore.title"), "plain", restorePlayer),
+    !installed && reveal(t("iphone.button"), "plain", iphoneHelp(mine.length > 0, email), t("close")),
+    config.mail ? [
+      email || codeFor ? accountSection(email, navigate)
+        : reveal(mine.length ? t("account.save") : t("account.login"), "plain", (cancel) => accountSection(email, navigate, cancel)),
+      !email && !mine.length && reveal(t("restore.old"), "plain", restorePlayer),
+    ] : reveal(t("restore.title"), "plain", restorePlayer),
   ));
 }
 const scripts = new Map();
@@ -527,6 +597,7 @@ function render(id, data) {
       h("button", { class: "big plain", onclick: () => run(async () => { await togglePush(id, me.push); shown = ""; await refresh(); }) },
         me.push ? t("device.pushOff") : t("device.pushOn")),
       installPrompt && h("button", { class: "big plain", onclick: () => installPrompt.prompt() }, t("device.install"))));
+  if (config.mail) settings.push(accountSection(me.email, async () => { shown = ""; await refresh(); }));
   const others = players.filter((p) => p.id !== me.id);
   const leave = h("button", { class: "big plain danger", onclick: () => {
     if (confirm(others.length ? `${t("leave.confirm", { group: group.name })}${me.isHost ? ` ${t("leave.confirmHost")}` : ""}`
@@ -580,7 +651,7 @@ async function togglePush(id, on) {
   const ios = /iphone|ipad/i.test(navigator.userAgent);
   if (!("PushManager" in window) || !("serviceWorker" in navigator)) {
     throw new Error(ios
-      ? t("push.ios")
+      ? config.mail ? t("push.iosAccount") : t("push.ios")
       : t("push.unsupported"));
   }
   if ((await Notification.requestPermission()) !== "granted") throw new Error(t("push.denied"));

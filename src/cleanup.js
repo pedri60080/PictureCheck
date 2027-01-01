@@ -1,4 +1,4 @@
-import { DAY, EMPTY_GROUP_TTL, IDLE_GROUP_TTL, PHOTO_TTL } from "./rules.js";
+import { CODE_LIFETIME, DAY, EMPTY_GROUP_TTL, IDLE_GROUP_TTL, PHOTO_TTL } from "./rules.js";
 
 export async function deleteGroup(env, id) {
   const { results } = await env.DB.prepare("SELECT id FROM photos WHERE group_id = ?").bind(id).all();
@@ -32,5 +32,6 @@ export async function cleanup(env, now = Date.now()) {
     await env.PHOTOS.delete(old.results.map((p) => p.id));
     await db.batch(old.results.map((p) => db.prepare("UPDATE photos SET status = 'gone' WHERE id = ?").bind(p.id)));
   }
+  await db.prepare("DELETE FROM codes WHERE sent < ?").bind(now - CODE_LIFETIME).run();
   await db.prepare("DELETE FROM limits WHERE day < ?").bind(new Date(now - DAY).toISOString().slice(0, 10)).run();
 }
