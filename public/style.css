@@ -124,6 +124,8 @@ button.sun { margin:0; padding:16px; background:#ffd23f; color:#1d1740; font-siz
 .bar { border-radius:8px 8px 0 0; background:var(--accent); }
 .bar.a { height:3px; } .bar.b { height:40px; } .bar.c { height:66px; } .bar.d { height:100px; background:var(--sun); }
 .facts { display:grid; gap:0 12px; }
+.night { margin:0 4px 12px; text-align:center; }
+.champion { text-align:center; border-color:var(--sun); }
 @media (min-width:700px) {
   .promo { grid-template-columns:1fr 1fr; padding:40px 32px; }
   .promo h1 { font-size:38px; }

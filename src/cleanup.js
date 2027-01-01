@@ -12,6 +12,7 @@ export async function deleteGroup(env, id) {
     "DELETE FROM chooser_points WHERE word_id IN (SELECT id FROM words WHERE group_id = ?)",
     "DELETE FROM refusals WHERE word_id IN (SELECT id FROM words WHERE group_id = ?)",
     "DELETE FROM words WHERE group_id = ?",
+    "DELETE FROM outbox WHERE group_id = ?",
     "DELETE FROM players WHERE group_id = ?",
     "DELETE FROM groups WHERE id = ?",
   ].map((s) => env.DB.prepare(s).bind(id)));

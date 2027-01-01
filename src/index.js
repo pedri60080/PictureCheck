@@ -4,8 +4,9 @@ import { HttpError, fail, json, uuid, sha256, clean } from "./util.js";
 import { checkTurnstile, ipKey, limit } from "./guard.js";
 import { validSubscription } from "./push.js";
 import { langOf, translate } from "./i18n.js";
-import { notify, vapidKeys } from "./notify.js";
-import { judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
+import { deliverWaiting, notify, vapidKeys } from "./notify.js";
+import { anyoneChooses, currentWord, judgeReports, pendingPhotos, tick, worth } from "./game.js";
+import { afterPlay, DEFAULT_ZONE, nightsBetween, nightUntil, playTime, validZone } from "./clock.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
 
 const ID = "([0-9a-f-]{36})";
@@ -31,6 +32,7 @@ async function host(c, groupId) {
   if (m.group.host_id !== m.me.id) fail(403, "hostOnly");
   return m;
 }
+const zoneOf = (request) => validZone(request.headers.get("x-zone"));
 const touch = (db, id) => db.prepare("UPDATE groups SET active = ? WHERE id = ?").bind(Date.now(), id).run();
 const body = async (request) => {
   if (Number(request.headers.get("content-length") || 0) > 5000) fail(413, "tooBig");
@@ -75,8 +77,8 @@ route("POST", "/groups", async (c) => {
   await limit(c.env.DB, "create:all", R.LIMITS.createGlobal, "createLimitAll");
   const [groupId, playerId, now] = [uuid(), uuid(), Date.now()];
   await c.env.DB.batch([
-    c.env.DB.prepare("INSERT INTO groups VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(groupId, name, b.isPublic ? 1 : 0, playerId, playerId, now, now, now),
+    c.env.DB.prepare("INSERT INTO groups (id, name, is_public, host_id, picker_id, picker_since, created, active, zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(groupId, name, b.isPublic ? 1 : 0, playerId, playerId, now, now, now, zoneOf(c.request) ?? DEFAULT_ZONE),
     c.env.DB.prepare("INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES (?, ?, ?, ?, 'active', ?)")
       .bind(playerId, groupId, player, hash, now),
   ]);
@@ -121,16 +123,26 @@ route("POST", "/groups/:id/join", async (c, id) => {
   return json({ status }, 201);
 });
 
-// Wie mag een nieuw woord kiezen? Na een afgekeurd woord iedereen, en dan telt het eerste.
-const mayChoose = (word, group, me, now) => word?.status === "refused" || group.picker_id === me.id
-  || (group.host_id === me.id && now - group.picker_since >= R.PICK_TIMEOUT);
+// Wie aan de beurt is kiest een nieuw woord. Mag iedereen, dan telt het eerste.
+const mayChoose = (word, group, me, now) => group.picker_id === me.id || anyoneChooses(word, group, now);
+
+// Wie dit woord afkeurde, kan een tijd niets insturen, ook als de stem is ingetrokken. Null als er niets in de weg staat.
+async function blockedUntil(db, wordId, playerId, zone, now) {
+  const refusal = await db.prepare("SELECT created FROM refusals WHERE word_id = ? AND player_id = ?").bind(wordId, playerId).first();
+  if (!refusal || now - refusal.created > 2 * R.DAY) return null;
+  const until = afterPlay(refusal.created, R.REFUSE_WAIT, zone);
+  return now < until ? until : null;
+}
+// Een fake telt ook als poging.
+const attemptsLeft = async (db, wordId, playerId) => Math.max(0, R.MAX_ATTEMPTS - (await db.prepare(
+  "SELECT COUNT(*) AS n FROM photos WHERE word_id = ? AND player_id = ? AND status IN ('rejected', 'fake')").bind(wordId, playerId).first()).n);
 
 const votesOn = async (db, photoId) =>
   (await db.prepare("SELECT v.player_id, v.up FROM votes v JOIN players p ON p.id = v.player_id AND p.status = 'active' WHERE v.photo_id = ?").bind(photoId).all()).results;
 
 // Wie het woord afkeurt. Stemmen van verwijderde spelers tellen niet mee.
 const refusalsOn = async (db, wordId) =>
-  (await db.prepare("SELECT r.player_id AS id FROM refusals r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.word_id = ?")
+  (await db.prepare("SELECT r.player_id AS id FROM refusals r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.word_id = ? AND NOT r.withdrawn")
     .bind(wordId).all()).results.map((r) => r.id);
 
 // Wie de foto als fake heeft gemeld. Meldingen van verwijderde spelers tellen niet mee.
@@ -143,14 +155,23 @@ route("GET", "/groups/:id", async (c, id) => {
   await tick(c.env, c.ctx, id);
   const { me, group } = await member(c, id);
   const db = c.env.DB;
+  const now = Date.now();
   const isHost = group.host_id === me.id;
   const players = (await db.prepare(
-    "SELECT id, name, score, status FROM players WHERE group_id = ? AND status NOT IN ('removed', 'left') ORDER BY score DESC, joined")
+    "SELECT id, name, score, wins, status FROM players WHERE group_id = ? AND status NOT IN ('removed', 'left') ORDER BY score DESC, joined")
     .bind(id).all()).results;
   const word = await currentWord(db, id);
   const open = word?.status === "open";
-  let photos = [], comments = 0, held = null, refusals = [];
+  // De nachtrust volgt de tijdzone van de spelleider, maar verandert niet tijdens een woord.
+  const zone = zoneOf(c.request);
+  if (isHost && !open && zone && zone !== group.zone) {
+    await db.prepare("UPDATE groups SET zone = ? WHERE id = ?").bind(zone, id).run();
+    group.zone = zone;
+  }
+  let photos = [], comments = 0, held = null, refusals = [], blocked = null, attemptsOver = 0;
   if (open) {
+    blocked = await blockedUntil(db, word.id, me.id, group.zone, now);
+    attemptsOver = await attemptsLeft(db, word.id, me.id);
     held = await db.prepare("SELECT id FROM photos WHERE word_id = ? AND player_id = ? AND status = 'held'").bind(word.id, me.id).first();
     comments = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE word_id = ?").bind(word.id).first()).n;
     refusals = await refusalsOn(db, word.id);
@@ -166,7 +187,7 @@ route("GET", "/groups/:id", async (c, id) => {
         votes: mine || p.player_id === me.id ? votes.map((v) => ({ playerId: v.player_id, up: !!v.up })) : null,
         myVote: mine ? !!mine.up : null, reports: reports.length, myReport: reports.includes(me.id),
         reporters: reports.includes(me.id) || p.player_id === me.id ? reports : null,
-        penalty: R.penaltyFor(R.pointsFor(p.created - word.created)),
+        penalty: R.penaltyFor(worth(word, p.created, group.zone)),
       };
     }));
   }
@@ -181,7 +202,7 @@ route("GET", "/groups/:id", async (c, id) => {
     a.reporters = a.status === "fake" ? await reportsOn(db, a.id) : [];
   }
   const history = (await db.prepare(
-    `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points, w.chosen_by AS chosenBy,
+    `SELECT w.id, w.word, w.status, w.game, w.winner_id AS winnerId, w.points, w.chosen_by AS chosenBy,
        (SELECT points FROM chooser_points WHERE word_id = w.id) AS chooserPoints,
        (SELECT id FROM photos WHERE word_id = w.id AND status = CASE w.status WHEN 'fake' THEN 'fake' ELSE 'approved' END
         ORDER BY created DESC LIMIT 1) AS photoId,
@@ -195,9 +216,14 @@ route("GET", "/groups/:id", async (c, id) => {
     w.reporters = w.myReport || w.status === "fake" || w.winnerId === me.id ? reports : null;
     if (w.status === "refused") w.refusers = await refusalsOn(db, w.id);
     if (w.status === "won") w.penalty = R.penaltyFor(w.points);
+    w.canReport = w.status === "won" && w.game === group.game; // de uitslag van een gewonnen spel ligt vast
+    delete w.game;
   }
-  const now = Date.now();
-  const next = open && R.nextPoints(now - word.created);
+  const played = open ? playTime(word.created, now, group.zone) : 0;
+  const points = R.pointsFor(played), next = open && R.nextPoints(played);
+  const anyone = !open && group.picker_id !== me.id && anyoneChooses(word, group, now);
+  const champion = !open && group.champion_id && (!word || word.game < group.game)
+    && await db.prepare("SELECT id, name FROM players WHERE id = ?").bind(group.champion_id).first();
   return json({
     now,
     // Voor elke foto gelijk: alle actieve spelers behalve de maker.
@@ -205,15 +231,22 @@ route("GET", "/groups/:id", async (c, id) => {
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
     me: { id: me.id, isHost, push: !!me.push },
     canChoose: !open && mayChoose(word, group, me, now),
-    refused: word?.status === "refused" ? word.word : null, // iedereen mag nu kiezen
+    // Waarom iedereen nu mag kiezen: het woord is afgekeurd of niet gehaald, of wie aan de beurt is wacht te lang.
+    race: !open && ["refused", "expired"].includes(word?.status) ? { why: word.status, word: word.word } : anyone ? { why: "late" } : null,
+    anyoneAt: open || anyoneChooses(word, group, now) ? null : afterPlay(group.picker_since, R.PICK_TIMEOUT, group.zone),
+    night: nightUntil(now, group.zone),
+    goal: R.GOAL,
+    champion: champion ? { ...champion, points: group.champion_score } : null, // van het spel dat net is gewonnen
     word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
-      points: R.pointsFor(now - word.created), bonus: R.bonusFor(R.pointsFor(now - word.created)), tooHard: R.TOO_HARD_PENALTY, next: next && { at: word.created + next.after, points: next.points },
+      points, bonus: R.bonusFor(points), tooHard: R.TOO_HARD_PENALTY, next: next && { at: afterPlay(word.created, next.after, group.zone), points: next.points },
+      nights: nightsBetween(word.created, word.expires, group.zone), // dan staat de klok stil
+      blocked, attemptsLeft: attemptsOver, rejectedPenalty: R.REJECTED_PENALTY,
       held: held?.id ?? null, // alleen de maker weet dat hij pokert
-      refusalsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active" && p.id !== word.chosen_by).length),
+      refusalsNeeded: R.refusalsNeeded(players.filter((p) => p.status === "active" && p.id !== word.chosen_by).length),
       refusals: refusals.length, myRefusal: refusals.includes(me.id),
       refusers: refusals.includes(me.id) || word.chosen_by === me.id ? refusals : null,
-      canRefuse: word.chosen_by !== me.id && now < word.expires && !photos.length,
-      canSubmit: word.chosen_by !== me.id && now < word.expires && !held && !photos.some((p) => p.playerId === me.id) } : null,
+      canRefuse: word.chosen_by !== me.id && played < R.REFUSE_WINDOW && !photos.length,
+      canSubmit: word.chosen_by !== me.id && now < word.expires && !held && !blocked && attemptsOver > 0 && !photos.some((p) => p.playerId === me.id) } : null,
     players: players.filter((p) => p.status === "active"),
     requests: isHost ? players.filter((p) => p.status === "pending") : [],
     photos,
@@ -235,8 +268,8 @@ route("POST", "/groups/:id/words", async (c, id) => {
     fail(403, "notYourTurn");
   try {
     await c.env.DB.prepare(
-      "INSERT INTO words (id, group_id, word, chosen_by, created, expires, status) VALUES (?, ?, ?, ?, ?, ?, 'open')")
-      .bind(uuid(), id, word, me.id, now, now + R.WORD_LIFETIME).run();
+      "INSERT INTO words (id, group_id, word, chosen_by, created, expires, status, game) VALUES (?, ?, ?, ?, ?, ?, 'open', ?)")
+      .bind(uuid(), id, word, me.id, now, afterPlay(now, R.WORD_LIFETIME, group.zone), group.game).run();
   } catch {
     fail(409, "wordTooLate");
   }
@@ -245,21 +278,24 @@ route("POST", "/groups/:id/words", async (c, id) => {
   return json({ ok: true }, 201);
 });
 
-// Een woord afkeuren kan zolang er geen foto op een oordeel wacht: wie het al vond, mag zijn kans houden.
+// Een woord afkeuren kan in de eerste uren, zolang er geen foto op een oordeel wacht: wie het al vond, mag zijn kans houden.
 route("POST", "/groups/:id/words/:id/refuse", async (c, id, wordId) => {
   const b = await body(c.request);
   await member(c, id);
   await tick(c.env, c.ctx, id);
-  const { me } = await member(c, id);
+  const { me, group } = await member(c, id);
   const db = c.env.DB;
+  const now = Date.now();
   const word = await currentWord(db, id);
   if (word?.id !== wordId || word.status !== "open") fail(409, "wordNotRunning");
   if (word.chosen_by === me.id) fail(403, "ownWordRefuse");
   if ((await pendingPhotos(db, wordId)).length) fail(409, "judgeFirst");
+  if (playTime(word.created, now, group.zone) >= R.REFUSE_WINDOW) fail(409, "refuseTooLate");
   if (b.refuse) {
-    await db.prepare("INSERT INTO refusals VALUES (?, ?) ON CONFLICT DO NOTHING").bind(wordId, me.id).run();
+    await db.prepare(`INSERT INTO refusals (word_id, player_id, created) VALUES (?, ?, ?)
+      ON CONFLICT (word_id, player_id) DO UPDATE SET created = excluded.created, withdrawn = 0 WHERE withdrawn`).bind(wordId, me.id, now).run();
     await tick(c.env, c.ctx, id);
-  } else await db.prepare("DELETE FROM refusals WHERE word_id = ? AND player_id = ?").bind(wordId, me.id).run();
+  } else await db.prepare("UPDATE refusals SET withdrawn = 1 WHERE word_id = ? AND player_id = ?").bind(wordId, me.id).run();
   await touch(db, id);
   return json({ ok: true });
 });
@@ -268,12 +304,14 @@ route("POST", "/groups/:id/words/:id/refuse", async (c, id, wordId) => {
 route("POST", "/groups/:id/photos", async (c, id) => {
   const received = Date.now();
   const hold = new URL(c.request.url).searchParams.get("hold") === "1";
-  const { me } = await member(c, id);
+  const { me, group } = await member(c, id);
   await tick(c.env, c.ctx, id);
   const word = await currentWord(c.env.DB, id);
   if (word?.status !== "open") fail(409, "noWord");
   if (word.chosen_by === me.id) fail(403, "ownWordPlay");
   if (received >= word.expires) fail(409, "wordExpired");
+  if (await blockedUntil(c.env.DB, word.id, me.id, group.zone, received)) fail(409, "refusedWait");
+  if (!(await attemptsLeft(c.env.DB, word.id, me.id))) fail(409, "noAttempts");
   if (Number(c.request.headers.get("content-length") || 0) > R.MAX_PHOTO_BYTES) fail(413, "photoTooBig");
   const bytes = new Uint8Array(await c.request.arrayBuffer());
   if (bytes.length > R.MAX_PHOTO_BYTES) fail(413, "photoTooBig");
@@ -297,9 +335,10 @@ route("POST", "/groups/:id/photos", async (c, id) => {
 // De bewaarde foto insturen. Dit moment telt voor de punten en de volgorde.
 route("POST", "/groups/:id/photos/:id/submit", async (c, id, photoId) => {
   const now = Date.now();
-  const { me } = await member(c, id);
+  const { me, group } = await member(c, id);
   await tick(c.env, c.ctx, id);
   const word = await currentWord(c.env.DB, id);
+  if (word?.status === "open" && await blockedUntil(c.env.DB, word.id, me.id, group.zone, now)) fail(409, "refusedWait");
   const res = word?.status === "open" && now < word.expires && await c.env.DB.prepare(
     "UPDATE photos SET status = 'pending', created = ? WHERE id = ? AND word_id = ? AND player_id = ? AND status = 'held'")
     .bind(now, photoId, word.id, me.id).run();
@@ -345,14 +384,15 @@ route("POST", "/groups/:id/photos/:id/vote", async (c, id, photoId) => {
   return json({ ok: true });
 });
 
-// Een fake melden staat los van stemmen, en kan ook nog nadat de foto gewonnen heeft.
+// Een fake melden staat los van stemmen, en kan ook nog nadat de foto gewonnen heeft, tot het hele spel gewonnen is.
 route("POST", "/groups/:id/photos/:id/report", async (c, id, photoId) => {
   const b = await body(c.request);
-  const { me, group } = await member(c, id);
+  await member(c, id);
   await tick(c.env, c.ctx, id);
+  const { me, group } = await member(c, id);
   const db = c.env.DB;
-  const photo = await db.prepare("SELECT * FROM photos WHERE id = ? AND group_id = ?").bind(photoId, id).first();
-  if (!["pending", "approved"].includes(photo?.status)) fail(409, "reportClosed");
+  const photo = await db.prepare("SELECT p.*, w.game FROM photos p JOIN words w ON w.id = p.word_id WHERE p.id = ? AND p.group_id = ?").bind(photoId, id).first();
+  if (!["pending", "approved"].includes(photo?.status) || photo.game !== group.game) fail(409, "reportClosed");
   if (photo.player_id === me.id) fail(403, "ownPhotoReport");
   if (b.fake) {
     await db.prepare("INSERT INTO reports VALUES (?, ?) ON CONFLICT DO NOTHING").bind(photoId, me.id).run();
@@ -434,12 +474,12 @@ async function takeOut(c, group, playerId, status) {
   const db = c.env.DB;
   await db.batch([
     db.prepare("UPDATE players SET status = ?, push = NULL WHERE id = ? AND group_id = ?").bind(status, playerId, group.id),
-    db.prepare("UPDATE photos SET status = 'rejected' WHERE player_id = ? AND group_id = ? AND status IN ('pending', 'held')")
+    db.prepare("UPDATE photos SET status = 'late' WHERE player_id = ? AND group_id = ? AND status IN ('pending', 'held')")
       .bind(playerId, group.id),
     db.prepare(`UPDATE groups SET host_id = COALESCE(
         (SELECT id FROM players WHERE group_id = ?1 AND status = 'active' ORDER BY joined, rowid LIMIT 1), host_id)
       WHERE id = ?1 AND host_id = ?2`).bind(group.id, playerId),
-    db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ? WHERE id = ? AND picker_id = ?")
+    db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ?, picker_open = 0 WHERE id = ? AND picker_id = ?")
       .bind(Date.now(), group.id, playerId),
   ]);
   await tick(c.env, c.ctx, group.id); // met minder spelers zijn er minder stemmen nodig
@@ -511,6 +551,20 @@ route("POST", "/language", async (c) => {
   return json({ ok: true });
 });
 
+// Opnieuw beginnen: iedereen op 0. Gewonnen spellen blijven staan en een lopend woord gaat mee naar het nieuwe spel.
+route("POST", "/groups/:id/restart", async (c, id) => {
+  const { me, group } = await host(c, id);
+  const db = c.env.DB;
+  await db.batch([
+    db.prepare("UPDATE players SET score = 0 WHERE group_id = ?").bind(id),
+    db.prepare("UPDATE groups SET game = game + 1, champion_id = NULL WHERE id = ?").bind(id),
+    db.prepare("UPDATE words SET game = (SELECT game FROM groups WHERE id = ?1) WHERE group_id = ?1 AND status = 'open'").bind(id),
+  ]);
+  await touch(db, id);
+  c.ctx.waitUntil(notify(c.env, group, { except: [me.id] }, "restarted", { name: me.name }, `${id}:spel`));
+  return json({ ok: true });
+});
+
 route("DELETE", "/groups/:id", async (c, id) => {
   await host(c, id);
   await deleteGroup(c.env, id);
@@ -541,8 +595,13 @@ export default {
     const { results } = await env.DB.prepare(
       `SELECT w.group_id AS id FROM words w WHERE w.status = 'open' AND (w.expires <= ?1
          OR EXISTS (SELECT 1 FROM photos p WHERE p.word_id = w.id AND p.status = 'pending' AND p.review_at <= ?2))
-       LIMIT 20`).bind(now, now - R.AUTO_APPROVE_AFTER).all();
-    for (const g of results) await tick(env, ctx, g.id, now);
+       LIMIT 50`).bind(now, now - R.AUTO_APPROVE_AFTER).all();
+    // En groepen waar wie aan de beurt is misschien te lang wacht.
+    const stalled = (await env.DB.prepare(
+      `SELECT id FROM groups g WHERE picker_open = 0 AND picker_since <= ?
+         AND NOT EXISTS (SELECT 1 FROM words WHERE group_id = g.id AND status = 'open') LIMIT 50`).bind(now - R.PICK_TIMEOUT).all()).results;
+    for (const g of [...results, ...stalled]) await tick(env, ctx, g.id, now);
+    await deliverWaiting(env, now);
     await cleanup(env, now);
   },
 };
