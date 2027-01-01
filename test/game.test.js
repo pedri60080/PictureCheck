@@ -190,6 +190,15 @@ try {
   assert.equal((await call(bob, "DELETE", `${url}/comments/${list[0].id}`)).status, 200);
   assert.deepEqual((await call(anna, "GET", talk)).body, []);
 
+  // Naam wijzigen: niet naar een naam die al bezet is, wel andere hoofdletters in je eigen naam.
+  const rename = (who, player) => call(who, "POST", `${url}/name`, { player });
+  assert.equal((await rename(bob, "ANNA")).status, 409);
+  assert.equal((await rename(bob, " ")).status, 400);
+  assert.equal((await rename(randomUUID(), "Dirk")).status, 403);
+  assert.equal((await rename(bob, "BOB")).status, 200);
+  assert.equal((await rename(bob, "Bobbie")).status, 200);
+  assert.ok((await state2()).players.some((p) => p.name === "Bobbie"));
+
   // Dagmaximum: 3 groepen per IP-adres.
   const codes = [];
   for (let i = 0; i < 4; i++) codes.push((await call(anna, "POST", "/groups", { name: "x", player: "A" }, "9.9.9.9")).status);

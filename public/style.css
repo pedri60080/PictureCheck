@@ -70,7 +70,6 @@ body:has(nav) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
 .row > .name { flex:1; min-width:0; overflow-wrap:anywhere; }
 .row.me .name { font-weight:700; }
 .score { font-size:20px; }
-.spacer { width:38px; } /* houdt de scores recht onder elkaar */
 .past { justify-content:flex-start; align-items:flex-start; gap:12px; padding:12px 0; }
 .past > div { flex:1; min-width:0; overflow-wrap:anywhere; }
 .past p { margin:2px 0 8px; }
@@ -109,3 +108,5 @@ button.sun { margin:0; padding:16px; background:#ffd23f; color:#1d1740; font-siz
   .steps li { padding:76px 16px 16px; }
   .facts { grid-template-columns:1fr 1fr; }
 }
+button.danger { color:#d0264f; }
+@media (prefers-color-scheme: dark) { button.danger { color:#ff7d99; } }
