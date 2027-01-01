@@ -47,7 +47,7 @@ export const LIMITS = {
   commentsPerPlayer: 200,
   mailPerIp: 20,
   mailPerAddress: 10,
-  mailGlobal: 400, // Gmail stopt bij ongeveer 500 per dag
+  mailGlobal: 90, // gratis bij Resend: 100 mails per dag
 };
 
 // Hoe langer een woord openstaat, hoe moeilijker het blijkbaar is en hoe meer het oplevert.

@@ -82,11 +82,11 @@ De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` 
 
 | Variabele | Betekenis |
 |---|---|
-| `SMTP_HOST` | mailserver, bijvoorbeeld `smtp.gmail.com` |
+| `SMTP_HOST` | mailserver, bijvoorbeeld `smtp.resend.com` |
 | `SMTP_PORT` | standaard `465` (TLS) |
-| `SMTP_USER` | gebruikersnaam, bij Gmail het adres |
-| `SMTP_PASS` | wachtwoord, bij Gmail een app-wachtwoord |
-| `MAIL_FROM` | afzender, standaard gelijk aan `SMTP_USER` |
+| `SMTP_USER` | gebruikersnaam, bij Resend `resend` |
+| `SMTP_PASS` | wachtwoord, bij Resend een API-sleutel |
+| `MAIL_FROM` | afzender, op een domein dat bij de mailserver is goedgekeurd; standaard gelijk aan `SMTP_USER` |
 
 Dit werkt alleen met de Docker-versie, nog niet op Cloudflare Workers.
 
@@ -99,7 +99,7 @@ Dit werkt alleen met de Docker-versie, nog niet op Cloudflare Workers.
 
 ## Misbruikbeperking
 
-Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, 10 inlogcodes per e-mailadres en 20 per IP-adres per dag (400 in totaal), 5 pogingen per code, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
+Turnstile bij het aanmaken van een groep, 3 nieuwe groepen per IP-adres per dag (200 in totaal), 30 spelers per groep, 200 reacties per speler per dag, 10 inlogcodes per e-mailadres en 20 per IP-adres per dag (90 in totaal), 5 pogingen per code, foto's tot 800 kB, groepen met één speler na 48 uur zonder activiteit weg, foto's na 30 dagen gewist.
 
 ## Bekende grenzen
 
