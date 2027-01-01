@@ -4,7 +4,7 @@ import { HttpError, fail, json, uuid, sha256, clean } from "./util.js";
 import { checkTurnstile, ipKey, limit } from "./guard.js";
 import { validSubscription } from "./push.js";
 import { notify, vapidKeys } from "./notify.js";
-import { judgeRefusals, judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
+import { judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
 
 const ID = "([0-9a-f-]{36})";
@@ -122,6 +122,9 @@ route("POST", "/groups/:id/join", async (c, id) => {
 const mayChoose = (word, group, me, now) => word?.status === "refused" || group.picker_id === me.id
   || (group.host_id === me.id && now - group.picker_since >= R.PICK_TIMEOUT);
 
+const votesOn = async (db, photoId) =>
+  (await db.prepare("SELECT v.player_id, v.up FROM votes v JOIN players p ON p.id = v.player_id AND p.status = 'active' WHERE v.photo_id = ?").bind(photoId).all()).results;
+
 // Wie het woord afkeurt. Stemmen van verwijderde spelers tellen niet mee.
 const refusalsOn = async (db, wordId) =>
   (await db.prepare("SELECT r.player_id AS id FROM refusals r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.word_id = ?")
@@ -150,13 +153,16 @@ route("GET", "/groups/:id", async (c, id) => {
     refusals = await refusalsOn(db, word.id);
     const pending = await pendingPhotos(db, word.id);
     photos = await Promise.all(pending.map(async (p, i) => {
-      const votes = (await db.prepare("SELECT player_id, up FROM votes WHERE photo_id = ?").bind(p.id).all()).results;
+      const votes = await votesOn(db, p.id);
       const mine = votes.find((v) => v.player_id === me.id);
       const reports = await reportsOn(db, p.id);
       return {
         id: p.id, playerId: p.player_id, created: p.created, inReview: i === 0, reviewAt: p.review_at,
         up: votes.filter((v) => v.up).length, down: votes.filter((v) => !v.up).length,
+        // Wie wat stemde, zie je pas als je zelf hebt gestemd. Zo beïnvloedt niemand elkaar.
+        votes: mine || p.player_id === me.id ? votes.map((v) => ({ playerId: v.player_id, up: !!v.up })) : null,
         myVote: mine ? !!mine.up : null, reports: reports.length, myReport: reports.includes(me.id),
+        reporters: reports.includes(me.id) || p.player_id === me.id ? reports : null,
         penalty: R.penaltyFor(R.pointsFor(p.created - word.created)),
       };
     }));
@@ -166,6 +172,11 @@ route("GET", "/groups/:id", async (c, id) => {
     `SELECT f.id, f.player_id AS playerId, f.status FROM photos f JOIN players p ON p.id = f.player_id AND p.status = 'active'
      WHERE f.word_id = ? AND f.status IN ('rejected', 'fake', 'approved') ORDER BY f.created DESC, f.rowid DESC LIMIT 30`)
     .bind(word.id).all()).results : [];
+  // Het oordeel is gevallen, dus nu mag iedereen zien wie wat stemde.
+  for (const a of attempts) {
+    a.votes = (await votesOn(db, a.id)).map((v) => ({ playerId: v.player_id, up: !!v.up }));
+    a.reporters = a.status === "fake" ? await reportsOn(db, a.id) : [];
+  }
   const history = (await db.prepare(
     `SELECT w.id, w.word, w.status, w.winner_id AS winnerId, w.points, w.chosen_by AS chosenBy,
        (SELECT points FROM chooser_points WHERE word_id = w.id) AS chooserPoints,
@@ -178,13 +189,15 @@ route("GET", "/groups/:id", async (c, id) => {
     const reports = w.photoId ? await reportsOn(db, w.photoId) : [];
     w.reports = reports.length;
     w.myReport = reports.includes(me.id);
+    w.reporters = w.myReport || w.status === "fake" || w.winnerId === me.id ? reports : null;
+    if (w.status === "refused") w.refusers = await refusalsOn(db, w.id);
     if (w.status === "won") w.penalty = R.penaltyFor(w.points);
   }
   const now = Date.now();
   const next = open && R.nextPoints(now - word.created);
   return json({
     now,
-    // Voor een foto en een woord gelijk: alle actieve spelers behalve de maker.
+    // Voor elke foto gelijk: alle actieve spelers behalve de maker.
     reportsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active").length - 1),
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
     me: { id: me.id, isHost, push: !!me.push },
@@ -193,7 +206,9 @@ route("GET", "/groups/:id", async (c, id) => {
     word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
       points: R.pointsFor(now - word.created), bonus: R.bonusFor(R.pointsFor(now - word.created)), tooHard: R.TOO_HARD_PENALTY, next: next && { at: word.created + next.after, points: next.points },
       held: held?.id ?? null, // alleen de maker weet dat hij pokert
+      refusalsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active" && p.id !== word.chosen_by).length),
       refusals: refusals.length, myRefusal: refusals.includes(me.id),
+      refusers: refusals.includes(me.id) || word.chosen_by === me.id ? refusals : null,
       canRefuse: word.chosen_by !== me.id && now < word.expires && !photos.length,
       canSubmit: word.chosen_by !== me.id && now < word.expires && !held && !photos.some((p) => p.playerId === me.id) } : null,
     players: players.filter((p) => p.status === "active"),
@@ -232,7 +247,7 @@ route("POST", "/groups/:id/words/:id/refuse", async (c, id, wordId) => {
   const b = await body(c.request);
   await member(c, id);
   await tick(c.env, c.ctx, id);
-  const { me, group } = await member(c, id);
+  const { me } = await member(c, id);
   const db = c.env.DB;
   const word = await currentWord(db, id);
   if (word?.id !== wordId || word.status !== "open") fail(409, "Dit woord loopt niet meer.");
@@ -240,7 +255,7 @@ route("POST", "/groups/:id/words/:id/refuse", async (c, id, wordId) => {
   if ((await pendingPhotos(db, wordId)).length) fail(409, "Er is al een foto ingestuurd. Beoordeel die eerst.");
   if (b.refuse) {
     await db.prepare("INSERT INTO refusals VALUES (?, ?) ON CONFLICT DO NOTHING").bind(wordId, me.id).run();
-    await judgeRefusals(c.env, c.ctx, group, word);
+    await tick(c.env, c.ctx, id);
   } else await db.prepare("DELETE FROM refusals WHERE word_id = ? AND player_id = ?").bind(wordId, me.id).run();
   await touch(db, id);
   return json({ ok: true });
@@ -407,6 +422,7 @@ route("POST", "/groups/:id/players/:id", async (c, id, playerId) => {
       db.prepare("UPDATE groups SET picker_id = host_id, picker_since = ? WHERE id = ? AND picker_id = ?")
         .bind(Date.now(), group.id, playerId),
     ]);
+    await tick(c.env, c.ctx, id); // met minder spelers zijn er minder stemmen nodig
   } else fail(400, "Onbekende actie.");
   return json({ ok: true });
 });

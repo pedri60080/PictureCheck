@@ -18,6 +18,7 @@ const images = new Map();
 const threads = new Map(); // laatst opgehaalde reacties per woord
 let tab = "word"; // het gekozen tabblad in een groep
 const drafts = new Map(); // tekst die nog niet verstuurd is, zodat verversen of wisselen van tabblad niets wist
+const openVotes = new Set(); // foto's en woorden waarbij je ziet wie wat stemde
 const openThreads = new Set(); // eerdere woorden waarvan de reacties openstaan
 addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
 
@@ -256,15 +257,31 @@ function render(id, data) {
   const sendPhoto = (blob, hold) => act(`/photos${hold ? "?hold=1" : ""}`, { method: "POST", photo: blob });
   const picker = h("input", { type: "file", accept: "image/*", hidden: true, onchange: () =>
     picker.files[0] && run(async () => openCamera(word.word, sendPhoto, await fileToJpeg(picker.files[0]))) });
-  const reportButton = (photo, maker, { reports, myReport: mine, penalty }, won) => h("button", {
-    class: `small ${mine ? "on" : "plain"}`, "aria-pressed": String(mine),
-    onclick: () => {
-      if (mine || confirm(`Foto van ${maker} melden als fake? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "melding" : "meldingen"} kost dat ${maker} ${penalty} punten${won ? " en vervallen de punten van deze foto" : ""}.`))
-        act(`/photos/${photo}/report`, { method: "POST", json: { fake: !mine } });
-    },
-  }, `🚩 Fake ${reports}/${data.reportsNeeded}`);
+  // Wie stemde wat? Zichtbaar na een tik, en na je eigen stem meteen.
+  const names = (list) => list.map(nameOf).join(", ");
+  const toggleVotes = (key) => {
+    if (!openVotes.delete(key)) openVotes.add(key);
+    render(id, data);
+  };
+  const ballot = (key, rows, withdraw) => openVotes.has(key) && h("div", { class: "ballot" },
+    rows.filter(([, list]) => list.length).map(([label, list]) => h("p", {}, `${label} ${names(list)}`)),
+    withdraw && h("button", { class: "small plain", onclick: () => { openVotes.delete(key); withdraw(); } }, "Trek mijn stem in"));
+  const thumbs = (votes) => [["👍", true], ["👎", false]].map(([label, up]) => [label, votes.filter((v) => v.up === up).map((v) => v.playerId)]);
+  const silent = (maker, voted) => ["Nog niet gestemd:", players.map((p) => p.id).filter((pid) => pid !== maker && !voted.includes(pid))];
+  const reportButton = (photo, maker, { reports, reporters, myReport: mine, penalty }, won) => {
+    const key = `fake:${photo}`, send = (fake) => act(`/photos/${photo}/report`, { method: "POST", json: { fake } });
+    return [h("button", {
+      class: `small ${mine ? "on" : "plain"}`, "aria-pressed": String(mine),
+      onclick: () => {
+        if (reporters) return toggleVotes(key); // al gemeld, of je eigen foto
+        if (!confirm(`Foto van ${maker} melden als fake? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "melding" : "meldingen"} kost dat ${maker} ${penalty} punten${won ? " en vervallen de punten van deze foto" : ""}.`)) return;
+        openVotes.add(key);
+        send(true);
+      },
+    }, `🚩 Fake ${reports}/${data.reportsNeeded}`), reporters && ballot(key, [["Gemeld door", reporters]], mine && (() => send(false)))];
+  };
   const outcome = (w) => w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}`
-    : w.status === "fake" ? `${nameOf(w.winnerId)}: fake! ${w.points}` : w.status === "refused" ? "afgekeurd door de groep" : "niet gehaald";
+    : w.status === "fake" ? `${nameOf(w.winnerId)}: fake! ${w.points}, gemeld door ${names(w.reporters)}` : w.status === "refused" ? `afgekeurd door ${names(w.refusers)}` : "niet gehaald";
   const invite = () => h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, `Speel mee met ${group.name}`, true)) }, "Nodig anderen uit");
   const toBottom = () => scrollTo(0, document.documentElement.scrollHeight);
   const thread = (wordId, follow) => {
@@ -326,6 +343,7 @@ function render(id, data) {
     }
     // Ligt er een foto, dan gaat het om het oordeel: de tijd alleen nog klein, voor wie zelf nog kan insturen.
     const judging = photos.length > 0;
+    const refuse = (on) => act(`/words/${word.id}/refuse`, { method: "POST", json: { refuse: on } });
     parts.push(h("section", { class: `hero ${judging ? "compact" : ""}` },
       h("p", { class: "muted center" }, `Gekozen door ${nameOf(word.chosenBy)}`),
       h("p", { class: "word" }, word.word),
@@ -338,11 +356,13 @@ function render(id, data) {
       word.canSubmit && h("button", { class: `big ${judging ? "plain" : ""}`, onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
       word.chosenBy === me.id && !judging && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`),
-      word.chosenBy === me.id && word.refusals > 0 && h("p", { class: "muted center" }, `🚫 ${word.refusals} van ${data.reportsNeeded} stemmen om dit woord af te keuren.`),
-      word.canRefuse && h("p", { class: "center refuse" }, h("button", { class: `small ${word.myRefusal ? "on" : "plain"}`, "aria-pressed": String(word.myRefusal), onclick: () => {
-        if (word.myRefusal || confirm(`"${word.word}" afkeuren? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "stem" : "stemmen"} vervalt het woord en mag iedereen een nieuw woord kiezen. De eerste wint.${word.held ? " Je bewaarde foto telt dan niet meer." : ""}`))
-          act(`/words/${word.id}/refuse`, { method: "POST", json: { refuse: !word.myRefusal } });
-      } }, `🚫 Woord afkeuren ${word.refusals}/${data.reportsNeeded}`))));
+      (word.canRefuse || (word.refusers && word.refusals > 0)) && h("div", { class: "center refuse" }, h("button", { class: `small ${word.myRefusal ? "on" : "plain"}`, "aria-pressed": String(word.myRefusal), onclick: () => {
+        if (word.refusers) return toggleVotes(word.id); // al gestemd, of je eigen woord
+        if (!confirm(`"${word.word}" afkeuren? Bij ${word.refusalsNeeded} ${word.refusalsNeeded === 1 ? "stem" : "stemmen"} vervalt het woord en mag iedereen een nieuw woord kiezen. De eerste wint.${word.held ? " Je bewaarde foto telt dan niet meer." : ""}`)) return;
+        openVotes.add(word.id);
+        refuse(true);
+      } }, `🚫 Woord afkeuren ${word.refusals}/${word.refusalsNeeded}`),
+      word.refusers && ballot(word.id, [["Afgekeurd door", word.refusers], silent(word.chosenBy, word.refusers)], word.myRefusal && word.canRefuse && (() => refuse(false))))));
     if (word.held) parts.push(section("🃏 Je pokert",
       image(id, word.held, "photo", `Jouw bewaarde foto van "${word.word}"`),
       h("p", { class: "muted" }, "Alleen jij ziet deze foto. Later insturen levert meer punten op, maar wint een ander eerder of is de tijd om, dan krijg je niets."),
@@ -375,24 +395,32 @@ function render(id, data) {
 
   for (const p of photos) {
     const own = p.playerId === me.id;
-    const vote = (up) => act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
+    // Nog een keer op je eigen duim tikken toont of verbergt alleen de stemmen.
+    const vote = (up) => {
+      if (p.myVote === up) return toggleVotes(p.id);
+      openVotes.add(p.id);
+      act(`/photos/${p.id}/vote`, { method: "POST", json: { up } });
+    };
     parts.push(section(own ? "Jouw foto" : `Foto van ${nameOf(p.playerId)}`,
       image(id, p.id, "photo", `"${word.word}" van ${nameOf(p.playerId)}`),
       !p.inReview ? h("p", { class: "muted" }, "In de wachtrij achter een eerdere foto.")
         : [h("p", { class: "muted" }, "Zie je het woord én een pink? Zonder stemmen beslist de tijd: na 2 uur goedgekeurd."),
-          own ? h("p", {}, `👍 ${p.up}   👎 ${p.down}`)
+          own ? h("button", { class: "small plain", "aria-label": `Wie stemde wat? ${p.up} omhoog, ${p.down} omlaag`, "aria-expanded": String(openVotes.has(p.id)), onclick: () => toggleVotes(p.id) }, `👍 ${p.up}   👎 ${p.down}`)
             : h("div", { class: "votes" },
               h("button", { class: p.myVote === true ? "on" : "plain", onclick: () => vote(true) }, `👍 ${p.up}`),
-              h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`))],
-      own ? p.reports > 0 && h("p", { class: "muted" }, `🚩 ${p.reports} van ${data.reportsNeeded} meldingen dat dit een fake is.`)
-        : h("p", {}, reportButton(p.id, nameOf(p.playerId), p))));
+              h("button", { class: p.myVote === false ? "on" : "plain", onclick: () => vote(false) }, `👎 ${p.down}`)),
+          p.votes && ballot(p.id, [...thumbs(p.votes), silent(p.playerId, p.votes.map((v) => v.playerId))])],
+      (!own || p.reports > 0) && h("div", { class: "fakes" }, reportButton(p.id, nameOf(p.playerId), p))));
   }
 
   const topic = word ?? history[0];
   const verdicts = { approved: "🏆 Gewonnen", rejected: "👎 Afgekeurd", fake: "🚩 Fake" };
   if (attempts.length) parts.push(section(word ? "Eerdere pogingen" : `Pogingen bij "${topic.word}"`, h("div", { class: "attempts" },
     attempts.map((a) => h("div", {}, image(id, a.id, "thumb", `"${topic.word}" van ${nameOf(a.playerId)}, ${verdicts[a.status]}`),
-      h("strong", {}, nameOf(a.playerId)), h("span", { class: "muted" }, verdicts[a.status]))))));
+      h("strong", {}, nameOf(a.playerId)), h("span", { class: "muted" }, verdicts[a.status]),
+      a.votes.length + a.reporters.length > 0 && h("button", { class: "small plain", "aria-label": `Wie stemde wat bij ${nameOf(a.playerId)}?`, "aria-expanded": String(openVotes.has(a.id)), onclick: () => toggleVotes(a.id) },
+        a.status === "fake" ? `🚩 ${a.reporters.length}` : thumbs(a.votes).map(([label, list]) => `${label} ${list.length}`).join(" ")),
+      ballot(a.id, [...thumbs(a.votes), ["🚩", a.reporters]]))))));
 
   if (players.length < 2) parts.push(section("", h("p", { class: "center" }, "Je bent nog alleen in deze groep."), invite()));
 
@@ -415,7 +443,7 @@ function render(id, data) {
       h("strong", {}, w.word),
       h("p", { class: "muted" }, outcome(w), w.chooserPoints && [h("br"), `Gekozen door ${nameOf(w.chosenBy)} ${w.chooserPoints > 0 ? "+" : ""}${w.chooserPoints}`]),
       h("div", { class: "actions" },
-        w.photoId && w.status === "won" && w.winnerId !== me.id && reportButton(w.photoId, nameOf(w.winnerId), w, true),
+        w.photoId && w.status === "won" && (w.winnerId !== me.id || w.reports > 0) && reportButton(w.photoId, nameOf(w.winnerId), w, true),
         h("button", { class: "small plain", "aria-label": `Reacties op ${w.word}: ${w.comments}`, "aria-expanded": String(openThreads.has(w.id)), onclick: () => {
           if (!openThreads.delete(w.id)) openThreads.add(w.id);
           render(id, data);

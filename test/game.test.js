@@ -83,6 +83,10 @@ try {
   assert.equal((await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true })).status, 409, "wachtrij");
   // Bobs foto wordt afgekeurd, daarna is Cas aan de beurt.
   await call(anna, "POST", `${url}/photos/${first}/vote`, { up: false });
+  const votesFor = async (who) => (await call(who, "GET", url)).body.photos[0].votes;
+  const annaId = (await call(anna, "GET", url)).body.me.id;
+  assert.deepEqual([await votesFor(anna), await votesFor(bob), await votesFor(cas)],
+    [[{ playerId: annaId, up: false }], [{ playerId: annaId, up: false }], null], "stemmen zichtbaar na je eigen stem en voor de maker");
   await call(cas, "POST", `${url}/photos/${first}/vote`, { up: false });
   await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true });
   await call(bob, "POST", `${url}/photos/${second}/vote`, { up: true });
@@ -90,6 +94,7 @@ try {
   assert.deepEqual(done.players.map((p) => [p.name, p.score]), [["Anna", 1], ["Cas", 1], ["Bob", 0]], "de kiezer deelt mee");
   assert.equal(done.history[0].chooserPoints, 1);
   assert.deepEqual(done.attempts.map((a) => [a.id, a.status]), [[second, "approved"], [first, "rejected"]], "ook na de ronde te zien");
+  assert.deepEqual(done.attempts.map((a) => a.votes.map((v) => v.up)), [[true, true], [false, false]], "na het oordeel ziet iedereen de stemmen");
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
@@ -111,6 +116,8 @@ try {
   await report(anna, second);
   await report(anna, second);
   assert.equal((await state2()).history[0].reports, 1, "een melding per speler");
+  assert.deepEqual(await Promise.all([anna, bob, cas].map(async (who) => (await call(who, "GET", url)).body.history[0].reporters)),
+    [[annaId], null, [annaId]], "melders zichtbaar voor wie meldde en de maker");
   await report(anna, second, false);
   await report(bob, second);
   assert.equal(await score("Cas"), 1, "ingetrokken melding telt niet");
@@ -203,6 +210,7 @@ try {
   assert.deepEqual([(await view(bob)).word.refusals, (await view(bob)).word.myRefusal], [1, true], "een stem per speler");
   await refuse(bob, false);
   await refuse(cas);
+  assert.deepEqual([(await view(anna)).word.refusers.length, (await view(bob)).word.refusers], [1, null], "pas zichtbaar na je eigen stem");
   assert.equal((await view(anna)).word.refusals, 1, "ingetrokken stem telt niet");
   const sent = (await call(cas, "POST", `${url2}/photos`, jpeg)).body.id;
   assert.equal((await view(bob)).word.canRefuse, false);
@@ -212,6 +220,7 @@ try {
   assert.equal(await refuse(bob), 200);
   const free = await view(cas);
   assert.deepEqual([free.word, free.refused, free.canChoose, free.history[0].status], [null, "iets", true, "refused"]);
+  assert.equal(free.history[0].refusers.length, 2);
   assert.deepEqual(free.players.map((p) => p.score), [0, 0, 0], "geen punten of straf");
   assert.equal((await call(bob, "POST", `${url2}/photos/${poker}/submit`)).status, 409);
   assert.equal(await refuse(bob), 409, "al afgekeurd");
@@ -219,6 +228,35 @@ try {
   assert.deepEqual(race.sort(), [201, 409, 409], "de eerste wint");
   const fresh = await view(bob);
   assert.deepEqual([fresh.refused, fresh.canChoose, fresh.word.refusals], [null, false, 0]);
+
+  // Verdwijnt er een speler, dan zijn er meteen minder stemmen nodig: voor een foto, een fake en een woord.
+  for (const kind of ["duim", "fake", "woord", "woord na foto"]) {
+    const [host, maker, voter, leaver] = Array.from({ length: 4 }, () => randomUUID());
+    const u = `/groups/${(await call(host, "POST", "/groups", { name: kind, player: "Host" }, `7.7.7.${kind.length}`)).body.id}`;
+    for (const [who, player] of [[maker, "Maker"], [voter, "Voter"], [leaver, "Leaver"]]) await call(who, "POST", `${u}/join`, { player }, "7.7.7.7");
+    const see = async (who = host) => (await call(who, "GET", u)).body;
+    const kick = async (name) => call(host, "POST", `${u}/players/${(await see()).players.find((p) => p.name === name).id}`, { action: "remove" });
+    const onWord = kind.startsWith("woord");
+    await call(host, "POST", `${u}/words`, { word: "maan" });
+    const wordId = (await see()).word.id;
+    if (onWord) await call(voter, "POST", `${u}/words/${wordId}/refuse`, { refuse: true });
+    const photo = kind !== "woord" && (await call(maker, "POST", `${u}/photos`, jpeg)).body.id;
+    if (kind === "duim") await call(host, "POST", `${u}/photos/${photo}/vote`, { up: true });
+    if (kind === "fake") await call(host, "POST", `${u}/photos/${photo}/report`, { fake: true });
+    if (kind === "duim") await call(leaver, "POST", `${u}/photos/${photo}/vote`, { up: false });
+    await kick("Leaver");
+    const between = await see();
+    assert.ok(between.word, `${kind}: nog niet genoeg`);
+    if (kind === "duim") assert.deepEqual([between.photos[0].up, between.photos[0].down, between.photos[0].votes.length], [1, 0, 1], "stem van een vertrokken speler telt niet");
+    if (!onWord) { // de host is straks de enige andere speler, dus zijn eerdere stem beslist
+      await kick("Voter");
+      assert.equal((await see(maker)).attempts[0]?.status, kind === "duim" ? "approved" : "fake", kind);
+      continue;
+    }
+    await kick("Maker"); // de voter is nu de enige andere speler; een foto van de maker vervalt
+    const after = await see(voter);
+    assert.deepEqual([after.word, after.refused, after.canChoose], [null, "maan", true], kind);
+  }
 
   // Reacties: ook na afloop, alleen voor leden, verwijderen door de schrijver of de spelleider.
   const talk = `${url}/words/${done.history[0].id}/comments`;
