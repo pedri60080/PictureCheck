@@ -18,7 +18,7 @@ const onNode = process.argv[2] === "node";
 const state = onNode ? mkdtempSync(join(tmpdir(), "picturecheck-")) : ".wrangler/test";
 if (!onNode) rmSync(state, { recursive: true, force: true });
 const server = onNode
-  ? spawn("node", ["server/index.js"], { stdio: "inherit", detached: true, env: { ...process.env, PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9" } })
+  ? spawn("node", ["server/index.js"], { stdio: "inherit", detached: true, env: { ...process.env, PORT: "8799", DATA_DIR: state, APP_VERSION: "v9.9.9", CAMERA_REQUIRED: "false" } })
   : spawn("npx", ["wrangler", "dev", "--port", "8799", "--persist-to", state, "--test-scheduled"], { stdio: "ignore", detached: true });
 const base = "http://127.0.0.1:8799";
 
@@ -37,6 +37,8 @@ try {
   for (let i = 0; ; i++) {
     try { await fetch(`${base}/api/config`); break; } catch (e) { if (i > 60) throw e; await new Promise((r) => setTimeout(r, 500)); }
   }
+  // Zonder instelling is de camera verplicht; de Node-versie start hier met de flag uit.
+  assert.equal((await (await fetch(`${base}/api/config`)).json()).cameraRequired, !onNode);
   const [anna, bob, cas] = [randomUUID(), randomUUID(), randomUUID()];
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
