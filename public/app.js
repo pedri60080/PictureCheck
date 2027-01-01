@@ -103,9 +103,9 @@ async function share(url, title, whatsapp = false) {
 
 // ---------- start ----------
 // Een knop die pas na een tik plaatsmaakt voor het onderdeel zelf.
-function reveal(label, cls, build) {
+function reveal(label, cls, build, close = "Annuleren") {
   const button = h("button", { class: `big reveal ${cls}`, onclick: () => {
-    const panel = build(h("button", { class: "big plain", type: "button", onclick: () => { panel.replaceWith(button); button.focus(); } }, "Annuleren"));
+    const panel = build(h("button", { class: "big plain", type: "button", onclick: () => { panel.replaceWith(button); button.focus(); } }, close));
     button.replaceWith(panel);
   } }, label);
   return button;
@@ -136,10 +136,22 @@ function newGroup(cancel) {
   return panel;
 }
 
+const saveLink = () => h("button", { class: "plain small", type: "button",
+  onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, "Mijn PictureCheck-herstellink")) }, "Bewaar mijn herstellink");
+
+// Op een iPhone heeft de app op het beginscherm een eigen opslag. Wie al speelt, heeft daar de herstellink nodig.
+const iphoneHelp = (playing) => (close) => section("Als app op je iPhone", h("ol", { class: "guide" },
+  playing && h("li", {}, "Speel je al mee? Kopieer dan eerst je persoonlijke link. Deel hem met niemand. ", h("br"), saveLink()),
+  h("li", {}, "Open deze pagina in ", h("strong", {}, "Safari"), "."),
+  h("li", {}, "Tik op ", h("strong", {}, "Deel"), ", het vierkantje met de pijl omhoog. Zie je dat niet? Tik dan eerst op de drie puntjes."),
+  h("li", {}, "Kies ", h("strong", {}, "Zet op beginscherm"), " en tik op ", h("strong", {}, "Voeg toe"), "."),
+  playing && h("li", {}, "Open PictureCheck vanaf je beginscherm, tik onderaan op ", h("strong", {}, "Herstellen"), " en plak je link. Je groepen en punten staan er dan weer.")),
+  h("p", { class: "muted" }, "Daarna open je het spel als een gewone app en kun je meldingen aanzetten."), close);
+
 function restorePlayer(cancel) {
   const link = field("Plak hier je herstellink", 200);
   return section("Herstellen", h("p", { class: "muted" }, "Bewaar je persoonlijke link om op een ander toestel (of in de app op je beginscherm) verder te spelen. Deel hem met niemand."),
-    h("button", { class: "plain small", onclick: () => run(() => share(`${location.origin}/#/herstel/${token}`, "Mijn PictureCheck-herstellink")) }, "Bewaar mijn herstellink"),
+    saveLink(),
     form("Herstellen", async () => {
       const found = link.value.match(/#\/herstel\/([0-9a-f-]{36})/);
       if (!found) throw new Error("Dit is geen herstellink.");
@@ -155,6 +167,7 @@ const steps = () => h("ol", { class: "steps" }, [
 
 // De voorpagina: je eigen groepen bovenaan, daaronder het spel in het kort.
 async function home() {
+  const installed = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
   const gen = generation;
   const [mine, open] = await Promise.all([api("/mine"), api("/public").catch(() => [])]); // zoekmachines mogen /public niet lezen
   if (gen !== generation) return;
@@ -185,6 +198,7 @@ async function home() {
     reveal("Start een groep", "", newGroup),
     others.length > 0 && section("Of doe mee met een open groep", others.map((g) => h("div", { class: "row" },
       h("a", { href: `#/g/${g.id}` }, g.name), h("span", { class: "muted" }, `${g.players} ${g.players === 1 ? "speler" : "spelers"}`)))),
+    !installed && reveal("📱 Zet als app op je iPhone", "plain", iphoneHelp(mine.length > 0), "Sluiten"),
     reveal("Herstellen", "plain", restorePlayer),
   ));
 }
