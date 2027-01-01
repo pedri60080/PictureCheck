@@ -50,6 +50,7 @@ main:has(nav) { padding-bottom:calc(env(safe-area-inset-bottom) + 84px); }
 body:has(nav) #toast { bottom:calc(env(safe-area-inset-bottom) + 76px); }
 .hero { padding:28px 14px 20px; }
 .hero .word { font-size:44px; line-height:1.1; margin:8px 0 20px; }
+.hero .refuse { margin:16px 0 0; }
 .stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
 .stats p { margin:0; padding:12px 4px; border-radius:10px; background:var(--bg); color:var(--muted); font-size:14px; text-align:center; }
 .stats strong { display:block; color:var(--text); font-size:24px; }

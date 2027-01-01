@@ -4,7 +4,7 @@ import { HttpError, fail, json, uuid, sha256, clean } from "./util.js";
 import { checkTurnstile, ipKey, limit } from "./guard.js";
 import { validSubscription } from "./push.js";
 import { notify, vapidKeys } from "./notify.js";
-import { judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
+import { judgeRefusals, judgeReports, tick, currentWord, pendingPhotos } from "./game.js";
 import { cleanup, deleteGroup } from "./cleanup.js";
 
 const ID = "([0-9a-f-]{36})";
@@ -118,6 +118,15 @@ route("POST", "/groups/:id/join", async (c, id) => {
   return json({ status }, 201);
 });
 
+// Wie mag een nieuw woord kiezen? Na een afgekeurd woord iedereen, en dan telt het eerste.
+const mayChoose = (word, group, me, now) => word?.status === "refused" || group.picker_id === me.id
+  || (group.host_id === me.id && now - group.picker_since >= R.PICK_TIMEOUT);
+
+// Wie het woord afkeurt. Stemmen van verwijderde spelers tellen niet mee.
+const refusalsOn = async (db, wordId) =>
+  (await db.prepare("SELECT r.player_id AS id FROM refusals r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.word_id = ?")
+    .bind(wordId).all()).results.map((r) => r.id);
+
 // Wie de foto als fake heeft gemeld. Meldingen van verwijderde spelers tellen niet mee.
 const reportsOn = async (db, photoId) =>
   (await db.prepare("SELECT r.player_id AS id FROM reports r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.photo_id = ?")
@@ -134,10 +143,11 @@ route("GET", "/groups/:id", async (c, id) => {
     .bind(id).all()).results;
   const word = await currentWord(db, id);
   const open = word?.status === "open";
-  let photos = [], comments = 0, held = null;
+  let photos = [], comments = 0, held = null, refusals = [];
   if (open) {
     held = await db.prepare("SELECT id FROM photos WHERE word_id = ? AND player_id = ? AND status = 'held'").bind(word.id, me.id).first();
     comments = (await db.prepare("SELECT COUNT(*) AS n FROM comments WHERE word_id = ?").bind(word.id).first()).n;
+    refusals = await refusalsOn(db, word.id);
     const pending = await pendingPhotos(db, word.id);
     photos = await Promise.all(pending.map(async (p, i) => {
       const votes = (await db.prepare("SELECT player_id, up FROM votes WHERE photo_id = ?").bind(p.id).all()).results;
@@ -174,14 +184,17 @@ route("GET", "/groups/:id", async (c, id) => {
   const next = open && R.nextPoints(now - word.created);
   return json({
     now,
-    // Voor elke fotograaf gelijk: alle actieve spelers behalve één.
+    // Voor een foto en een woord gelijk: alle actieve spelers behalve de maker.
     reportsNeeded: R.reportsNeeded(players.filter((p) => p.status === "active").length - 1),
     group: { id, name: group.name, isPublic: !!group.is_public, hostId: group.host_id, pickerId: group.picker_id },
     me: { id: me.id, isHost, push: !!me.push },
-    canChoose: !open && (group.picker_id === me.id || (isHost && now - group.picker_since >= R.PICK_TIMEOUT)),
+    canChoose: !open && mayChoose(word, group, me, now),
+    refused: word?.status === "refused" ? word.word : null, // iedereen mag nu kiezen
     word: open ? { id: word.id, comments, word: word.word, chosenBy: word.chosen_by, created: word.created, expires: word.expires,
       points: R.pointsFor(now - word.created), bonus: R.bonusFor(R.pointsFor(now - word.created)), tooHard: R.TOO_HARD_PENALTY, next: next && { at: word.created + next.after, points: next.points },
       held: held?.id ?? null, // alleen de maker weet dat hij pokert
+      refusals: refusals.length, myRefusal: refusals.includes(me.id),
+      canRefuse: word.chosen_by !== me.id && now < word.expires && !photos.length,
       canSubmit: word.chosen_by !== me.id && now < word.expires && !held && !photos.some((p) => p.playerId === me.id) } : null,
     players: players.filter((p) => p.status === "active"),
     requests: isHost ? players.filter((p) => p.status === "pending") : [],
@@ -198,18 +211,39 @@ route("POST", "/groups/:id/words", async (c, id) => {
   const { me, group } = await member(c, id);
   const word = clean(b.word, 40, "een woord");
   const now = Date.now();
-  if (group.picker_id !== me.id && !(group.host_id === me.id && now - group.picker_since >= R.PICK_TIMEOUT))
+  const last = await currentWord(c.env.DB, id);
+  if (last?.status === "open") fail(409, `Er loopt al een woord: "${last.word}".`);
+  if (!mayChoose(last, group, me, now))
     fail(403, "Jij bent nu niet aan de beurt om een woord te kiezen.");
   try {
     await c.env.DB.prepare(
       "INSERT INTO words (id, group_id, word, chosen_by, created, expires, status) VALUES (?, ?, ?, ?, ?, ?, 'open')")
       .bind(uuid(), id, word, me.id, now, now + R.WORD_LIFETIME).run();
   } catch {
-    fail(409, "Er loopt al een woord.");
+    fail(409, "Net te laat: een ander koos eerder een woord.");
   }
   await touch(c.env.DB, id);
   c.ctx.waitUntil(notify(c.env, group, { except: [me.id] }, `Nieuw woord: "${word}". Wie heeft hem?`));
   return json({ ok: true }, 201);
+});
+
+// Een woord afkeuren kan zolang er geen foto op een oordeel wacht: wie het al vond, mag zijn kans houden.
+route("POST", "/groups/:id/words/:id/refuse", async (c, id, wordId) => {
+  const b = await body(c.request);
+  await member(c, id);
+  await tick(c.env, c.ctx, id);
+  const { me, group } = await member(c, id);
+  const db = c.env.DB;
+  const word = await currentWord(db, id);
+  if (word?.id !== wordId || word.status !== "open") fail(409, "Dit woord loopt niet meer.");
+  if (word.chosen_by === me.id) fail(403, "Je kunt je eigen woord niet afkeuren.");
+  if ((await pendingPhotos(db, wordId)).length) fail(409, "Er is al een foto ingestuurd. Beoordeel die eerst.");
+  if (b.refuse) {
+    await db.prepare("INSERT INTO refusals VALUES (?, ?) ON CONFLICT DO NOTHING").bind(wordId, me.id).run();
+    await judgeRefusals(c.env, c.ctx, group, word);
+  } else await db.prepare("DELETE FROM refusals WHERE word_id = ? AND player_id = ?").bind(wordId, me.id).run();
+  await touch(db, id);
+  return json({ ok: true });
 });
 
 // Met ?hold=1 pokert de speler: de foto wordt bewaard en pas later ingestuurd.
