@@ -6,13 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { nextPoints, penaltyFor, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
+import { bonusFor, nextPoints, penaltyFor, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
 assert.deepEqual([-1, 0, 0.24, 0.25, 0.5, 0.75, 1, 2, 3.9, 4, 6, 9, 12, 16, 19.9, 20, 25].map((hours) => pointsFor(hours * HOUR)),
   [1, 1, 1, 2, 3, 4, 6, 10, 10, 15, 20, 26, 33, 41, 41, 50, 50]);
 assert.deepEqual([0, 0.8, 1, 10].map((hours) => nextPoints(hours * HOUR)),
   [[0.25, 2], [1, 6], [2, 10], [12, 33]].map(([hours, points]) => ({ after: hours * HOUR, points })));
 assert.equal(nextPoints(20 * HOUR), null);
+assert.deepEqual([1, 3, 10, 15, 50].map(bonusFor), [1, 2, 5, 8, 25]);
 assert.deepEqual([1, 10, 20, 26, 50].map(penaltyFor), [10, 10, 20, 25, 25]);
 assert.deepEqual([1, 2, 6, 7, 29].map(reportsNeeded), [1, 2, 2, 3, 10]);
 assert.equal(verdict(1, 0, 1, 0), "approved");
@@ -78,8 +79,8 @@ try {
   await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true });
   await call(bob, "POST", `${url}/photos/${second}/vote`, { up: true });
   const done = (await call(cas, "GET", url)).body;
-  assert.equal(done.players[0].name, "Cas");
-  assert.equal(done.players[0].score, 1);
+  assert.deepEqual(done.players.map((p) => [p.name, p.score]), [["Anna", 1], ["Cas", 1], ["Bob", 0]], "de kiezer deelt mee");
+  assert.equal(done.history[0].chooserPoints, 1);
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
@@ -108,7 +109,8 @@ try {
   assert.equal(await score("Cas"), 0);
   assert.equal((await report(anna, second)).status, 409, "niet dubbel gestraft");
   const faked = (await state2()).history[0];
-  assert.deepEqual([faked.status, faked.points, faked.photoId], ["fake", -10, second]);
+  assert.deepEqual([faked.status, faked.points, faked.photoId, faked.chooserPoints], ["fake", -10, second, null]);
+  assert.equal(await score("Anna"), 0, "bij een fake vervallen ook de punten van de kiezer");
 
   // Fake melden tijdens de beoordeling: de volgende foto is aan de beurt.
   await call(cas, "POST", `${url}/words`, { word: "fiets" });
@@ -145,9 +147,10 @@ try {
     await call(anna, "POST", `${url}/words`, { word: "zwarte zwaan" });
     const [a, b] = [(await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id, (await call(cas, "POST", `${url}/photos?hold=1`, jpeg)).body.id];
     age(18);
-    const before = await score("Cas");
+    const before = await score("Cas"), annaBefore = await score("Anna");
     assert.equal((await call(cas, "POST", `${url}/photos/${b}/submit`)).status, 200);
     for (const who of [anna, bob]) await call(who, "POST", `${url}/photos/${b}/vote`, { up: true });
+    assert.equal(await score("Anna"), annaBefore + 21, "helft voor de kiezer");
     assert.equal(await score("Cas"), before + 41, "punten op het moment van insturen");
     db.prepare("UPDATE players SET score = 100 WHERE group_id = ? AND name = 'Cas'").run(g.id);
     assert.equal((await state2()).history[0].penalty, 25);
@@ -160,6 +163,14 @@ try {
     age(25);
     assert.equal((await call(bob, "POST", `${url}/photos/${slow}/submit`)).status, 409, "woord vervallen");
     assert.equal(status(slow), "late");
+    await state2();
+    assert.equal(await score("Cas"), 100 - 41 - 25 - 10, "te moeilijk woord, een keer gestraft");
+    assert.deepEqual([(await state2()).history[0].status, (await state2()).history[0].chooserPoints], ["expired", -10]);
+    const solo = (await call(bob, "POST", "/groups", { name: "Solo", player: "Bob" }, "5.5.5.5")).body.id;
+    await call(bob, "POST", `/groups/${solo}/words`, { word: "maan" });
+    db.prepare("UPDATE words SET expires = 0 WHERE group_id = ?").run(solo);
+    db.prepare("UPDATE players SET score = 20 WHERE group_id = ?").run(solo);
+    assert.equal((await call(bob, "GET", `/groups/${solo}`)).body.players[0].score, 20, "geen straf zonder andere spelers");
     db.close();
   }
 
