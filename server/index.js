@@ -25,10 +25,10 @@ const files = new Map(readdirSync(PUBLIC).filter((name) => TYPES[extname(name)])
   .map((name) => [`/${name}`, { body: readFileSync(join(PUBLIC, name)), type: TYPES[extname(name)] }]));
 // Cloudflare laat browsers scripts uren bewaren. Met de versie in het adres haalt iedereen na een release meteen de nieuwe op.
 // De modules laden elkaar met een relatief adres en krijgen de versie dus vanzelf mee.
-const VERSIONED = /^\/v\/[^/]+(?=\/[^/]+\.(?:js|css)$)/;
+const VERSIONED = /^\/v\/[^/]+(?=\/[^/]+\.(?:js|css|svg)$)/;
 {
   const page = files.get("/index.html");
-  page.body = Buffer.from(page.body.toString().replace(/"(\/(?:app\.js|style\.css))"/g, `"/v/${encodeURIComponent(VERSION)}$1"`));
+  page.body = Buffer.from(page.body.toString().replace(/"(\/(?:app\.js|style\.css|icon\.svg))"/g, `"/v/${encodeURIComponent(VERSION)}$1"`));
 }
 // Zoekmachines en gedeelde links hebben het volledige adres nodig.
 if (process.env.PUBLIC_URL) {
