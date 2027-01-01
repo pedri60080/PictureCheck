@@ -5,11 +5,16 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 ## Spelregels
 
 - Besloten groep: iedereen met de link kan meedoen. Open groep: staat in de lijst, de spelleider geeft akkoord.
-- Alleen de winnaar van een woord krijgt punten, op basis van het moment van insturen. Een moeilijk woord staat langer open en levert meer op: 1, 2, 3 en 4 punten in de eerste vier kwartieren, 6 in het tweede uur en daarna elk uur 4 erbij. Het 19e uur is 75 en vanaf daar komt er elk uur 5 bij, tot 100 in het 24e uur.
+- Alleen de winnaar van een woord krijgt punten, op basis van het moment van insturen. Een moeilijk woord staat langer open en levert meer op: 1, 2, 3 en 4 punten in de eerste vier kwartieren, en daarna:
+
+  | Na (uur) | 1 | 2 | 4 | 6 | 9 | 12 | 16 | 20 |
+  |---|---|---|---|---|---|---|---|---|
+  | Punten | 6 | 10 | 15 | 20 | 26 | 33 | 41 | 50 |
+
 - Pokeren: bewaar je foto in de app en stuur hem later in voor meer punten. Alleen jij ziet dat je pokert. Wint een ander eerder of vervalt het woord, dan is je foto niets waard.
 - De eerst ingestuurde foto wordt eerst beoordeeld. 2 duimpjes omhoog is genoeg (bij 2 of 3 spelers: 1). Na 2 uur beslist de meerderheid; zonder stemmen is de foto goedgekeurd.
 - Wie het woord koos, speelt die ronde niet mee.
-- Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker 50 minpunten en vervallen de punten van die foto. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
+- Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker strafpunten en vervallen de punten van die foto. De straf is wat de foto waard was, met een minimum van 10 en een maximum van 25. Een score komt nooit onder 0. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
 - Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De schrijver en de spelleider kunnen een reactie verwijderen.
 - Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
 - Kiest de winnaar binnen 8 uur geen nieuw woord, dan mag de spelleider het ook doen.

@@ -6,13 +6,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
-import { nextPoints, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
+import { nextPoints, penaltyFor, pointsFor, reportsNeeded, verdict, HOUR } from "../src/rules.js";
 
-assert.deepEqual([0, 0.24, 0.25, 0.5, 0.75, 0.99, 1, 1.99, 2, 3, 12, 17, 18, 19, 23, 23.9, 25].map((hours) => pointsFor(hours * HOUR)),
-  [1, 1, 2, 3, 4, 4, 6, 6, 10, 14, 50, 70, 75, 80, 100, 100, 100]);
-assert.deepEqual([0, 0.8, 1.5, 22.5].map((hours) => nextPoints(hours * HOUR)),
-  [[0.25, 2], [1, 6], [2, 10], [23, 100]].map(([hours, points]) => ({ after: hours * HOUR, points })));
-assert.equal(nextPoints(23 * HOUR), null);
+assert.deepEqual([-1, 0, 0.24, 0.25, 0.5, 0.75, 1, 2, 3.9, 4, 6, 9, 12, 16, 19.9, 20, 25].map((hours) => pointsFor(hours * HOUR)),
+  [1, 1, 1, 2, 3, 4, 6, 10, 10, 15, 20, 26, 33, 41, 41, 50, 50]);
+assert.deepEqual([0, 0.8, 1, 10].map((hours) => nextPoints(hours * HOUR)),
+  [[0.25, 2], [1, 6], [2, 10], [12, 33]].map(([hours, points]) => ({ after: hours * HOUR, points })));
+assert.equal(nextPoints(20 * HOUR), null);
+assert.deepEqual([1, 10, 20, 26, 50].map(penaltyFor), [10, 10, 20, 25, 25]);
 assert.deepEqual([1, 2, 6, 7, 29].map(reportsNeeded), [1, 2, 2, 3, 10]);
 assert.equal(verdict(1, 0, 1, 0), "approved");
 assert.equal(verdict(1, 0, 3, 0), null);
@@ -91,7 +92,7 @@ try {
     db.close();
   }
 
-  // Fake melden na de winst: 2 meldingen nodig, het punt vervalt en er gaan 50 af.
+  // Fake melden na de winst: 2 meldingen nodig, het punt vervalt, en de score komt niet onder 0.
   const report = (who, photo, fake = true) => call(who, "POST", `${url}/photos/${photo}/report`, { fake });
   const state2 = async () => (await call(anna, "GET", url)).body;
   const score = async (name) => (await state2()).players.find((p) => p.name === name).score;
@@ -104,10 +105,10 @@ try {
   await report(bob, second);
   assert.equal(await score("Cas"), 1, "ingetrokken melding telt niet");
   assert.equal((await report(anna, second)).status, 200);
-  assert.equal(await score("Cas"), -50);
+  assert.equal(await score("Cas"), 0);
   assert.equal((await report(anna, second)).status, 409, "niet dubbel gestraft");
   const faked = (await state2()).history[0];
-  assert.deepEqual([faked.status, faked.points, faked.photoId], ["fake", -50, second]);
+  assert.deepEqual([faked.status, faked.points, faked.photoId], ["fake", -10, second]);
 
   // Fake melden tijdens de beoordeling: de volgende foto is aan de beurt.
   await call(cas, "POST", `${url}/words`, { word: "fiets" });
@@ -115,7 +116,7 @@ try {
   const real = (await call(anna, "POST", `${url}/photos`, jpeg)).body.id;
   await report(anna, fake);
   await report(cas, fake);
-  assert.equal(await score("Bob"), -50);
+  assert.equal(await score("Bob"), 0);
   const left = (await state2()).photos;
   assert.deepEqual(left.map((p) => [p.id, p.inReview]), [[real, true]]);
 
@@ -147,7 +148,11 @@ try {
     const before = await score("Cas");
     assert.equal((await call(cas, "POST", `${url}/photos/${b}/submit`)).status, 200);
     for (const who of [anna, bob]) await call(who, "POST", `${url}/photos/${b}/vote`, { up: true });
-    assert.equal(await score("Cas"), before + 75, "punten op het moment van insturen");
+    assert.equal(await score("Cas"), before + 41, "punten op het moment van insturen");
+    db.prepare("UPDATE players SET score = 100 WHERE group_id = ? AND name = 'Cas'").run(g.id);
+    assert.equal((await state2()).history[0].penalty, 25);
+    for (const who of [anna, bob]) await report(who, b);
+    assert.equal(await score("Cas"), 100 - 41 - 25, "punten van de foto en de straf");
     assert.equal(status(a), "late", "een ander won eerder");
     assert.equal((await call(bob, "POST", `${url}/photos/${a}/submit`)).status, 409);
     await call(cas, "POST", `${url}/words`, { word: "eenhoorn" });

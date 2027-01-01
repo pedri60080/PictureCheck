@@ -1,5 +1,5 @@
 // Het spelverloop: beoordelen, punten toekennen en woorden laten vervallen.
-import { FAKE_PENALTY, pointsFor, reportsNeeded, verdict } from "./rules.js";
+import { penaltyFor, pointsFor, reportsNeeded, verdict } from "./rules.js";
 import { notify } from "./notify.js";
 
 export const currentWord = (db, groupId) =>
@@ -93,17 +93,18 @@ export async function judgeReports(env, ctx, group, photo) {
 
   const word = await db.prepare("SELECT * FROM words WHERE id = ?").bind(photo.word_id).first();
   const won = photo.status === "approved";
-  const minus = FAKE_PENALTY + (won ? word.points : 0);
+  const penalty = penaltyFor(won ? word.points : pointsFor(photo.created - word.created));
+  const minus = penalty + (won ? word.points : 0);
   const unchanged = "EXISTS (SELECT 1 FROM photos WHERE id = ?1 AND status = ?2)";
   const res = await db.batch([
-    db.prepare(`UPDATE players SET score = score - ?3 WHERE id = ?4 AND ${unchanged}`)
+    db.prepare(`UPDATE players SET score = MAX(0, score - ?3) WHERE id = ?4 AND ${unchanged}`)
       .bind(photo.id, photo.status, minus, photo.player_id),
     ...(won ? [db.prepare(`UPDATE words SET status = 'fake', points = ?3 WHERE id = ?4 AND ${unchanged}`)
-      .bind(photo.id, photo.status, -FAKE_PENALTY, word.id)] : []),
+      .bind(photo.id, photo.status, -penalty, word.id)] : []),
     db.prepare("UPDATE photos SET status = 'fake' WHERE id = ?1 AND status = ?2").bind(photo.id, photo.status),
   ]);
   if (!res.at(-1).meta.changes) return;
   const faker = await db.prepare("SELECT name FROM players WHERE id = ?").bind(photo.player_id).first();
-  ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, `De foto van ${faker.name} bij "${word.word}" is fake: -${FAKE_PENALTY} punten.`));
-  ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Je foto van "${word.word}" is als fake gemeld: -${minus} punten.`));
+  ctx.waitUntil(notify(env, group, { except: [photo.player_id] }, `De foto van ${faker.name} bij "${word.word}" is fake: ${penalty} strafpunten.`));
+  ctx.waitUntil(notify(env, group, { only: [photo.player_id] }, `Je foto van "${word.word}" is als fake gemeld: ${penalty} strafpunten${won ? ", en de punten van de foto vervallen" : ""}.`));
 }
