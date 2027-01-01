@@ -30,18 +30,16 @@ export const LIMITS = {
 };
 
 // Hoe langer een woord openstaat, hoe moeilijker het blijkbaar is en hoe meer het oplevert.
-// De punten lopen per kwartier exponentieel op: 1 in het eerste kwartier, 100 in het laatste half uur.
-export const MAX_POINTS = 100;
-const STEP = 15 * MINUTE;
-const LAST_STEP = WORD_LIFETIME / STEP - 2; // vanaf hier het maximum
-export const pointsFor = (elapsed) => Math.round(MAX_POINTS ** Math.min(1, Math.floor(elapsed / STEP) / LAST_STEP));
-// Wanneer de punten weer stijgen en naar hoeveel, of null op het maximum.
+// Het eerste uur telt per kwartier: 1, 2, 3, 4. Het tweede uur is 6, daarna komt er elk uur 4 bij (94 in het 24e uur).
+export function pointsFor(elapsed) {
+  if (elapsed < HOUR) return 1 + Math.floor(elapsed / (15 * MINUTE));
+  return 2 + 4 * Math.floor(Math.min(elapsed, WORD_LIFETIME - 1) / HOUR);
+}
+// Wanneer de punten weer stijgen en naar hoeveel, of null in het laatste uur.
 export function nextPoints(elapsed) {
-  const now = pointsFor(elapsed);
-  if (now >= MAX_POINTS) return null;
-  let i = Math.floor(elapsed / STEP) + 1;
-  while (pointsFor(i * STEP) === now) i++;
-  return { after: i * STEP, points: pointsFor(i * STEP) };
+  const step = elapsed < HOUR ? 15 * MINUTE : HOUR;
+  const after = (Math.floor(elapsed / step) + 1) * step;
+  return after < WORD_LIFETIME ? { after, points: pointsFor(after) } : null;
 }
 
 // voters = aantal actieve spelers behalve de fotograaf

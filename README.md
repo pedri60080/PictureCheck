@@ -5,7 +5,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 ## Spelregels
 
 - Besloten groep: iedereen met de link kan meedoen. Open groep: staat in de lijst, de spelleider geeft akkoord.
-- Alleen de winnaar van een woord krijgt punten, op basis van het moment van insturen. Een moeilijk woord staat langer open en levert meer op: de punten lopen per kwartier exponentieel op, van 1 in het eerste kwartier tot 100 in het laatste half uur van de 24 uur (na 6 uur 3, na 12 uur 11, na 18 uur 34).
+- Alleen de winnaar van een woord krijgt punten, op basis van het moment van insturen. Een moeilijk woord staat langer open en levert meer op: 1, 2, 3 en 4 punten in de eerste vier kwartieren, 6 in het tweede uur en daarna elk uur 4 erbij, tot 94 in het 24e uur.
 - Pokeren: bewaar je foto in de app en stuur hem later in voor meer punten. Alleen jij ziet dat je pokert. Wint een ander eerder of vervalt het woord, dan is je foto niets waard.
 - De eerst ingestuurde foto wordt eerst beoordeeld. 2 duimpjes omhoog is genoeg (bij 2 of 3 spelers: 1). Na 2 uur beslist de meerderheid; zonder stemmen is de foto goedgekeurd.
 - Wie het woord koos, speelt die ronde niet mee.
