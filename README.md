@@ -22,7 +22,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
   | Foto goed- of afkeuren | 1 | 1 | 2 | 2 | 2 | 3 | 3 | 3 | 4 | 4 | 4 | 5 | 5 | 5 |
   | Woord afkeuren | 1 | 2 | 2 | 3 | 4 | 4 | 5 | 6 | 6 | 7 | 8 | 8 | 9 | 10 |
 
-- Wie zelf heeft gestemd, en de maker, kan zien wie wat stemde. Na het oordeel kan iedereen dat. Dit geldt ook voor fake-meldingen en het afkeuren van een woord. Verdwijnt er een speler uit de groep, dan tellen zijn stemmen niet meer mee en zijn er minder stemmen nodig, ook voor wat al loopt.
+- Iedereen ziet altijd wie op een foto stemde en wat. Wie nog niet stemde, staat er niet bij. Wie een foto als fake meldde of een woord afkeurde, zie je als je dat zelf ook deed, als maker, of na het oordeel. Verdwijnt er een speler uit de groep, dan tellen zijn stemmen niet meer mee en zijn er minder stemmen nodig, ook voor wat al loopt.
 - Een afgekeurde foto kost 3 Pinkies. Per woord heb je 3 pogingen; een fake telt ook als poging. Een score komt nooit onder 0.
 - Afgekeurde en fake foto's blijven zichtbaar tot het volgende woord.
 - Wie het woord koos, speelt die ronde niet mee, maar krijgt de helft van de Pinkies (afgerond naar boven) als iemand het haalt. Haalt niemand het, dan kost dat de kiezer 10 Pinkies.

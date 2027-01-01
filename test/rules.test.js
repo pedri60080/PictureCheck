@@ -147,9 +147,9 @@ try {
     assert.equal(await g.vote("Cas", photo), 200);
     now = at("2027-01-14T08:59:00+01:00");
     assert.equal((await g.see()).photos.length, 1, "nog geen 2 uur speeltijd");
-    // Met 5 spelers zijn er 2 duimen nodig. Wie stemde zie je pas na je eigen stem, of als maker.
+    // Met 5 spelers zijn er 2 duimen nodig.
     const votes = async (who) => (await g.see(who)).photos[0].votes?.length ?? null;
-    assert.deepEqual([await votes("Bob"), await votes("Cas"), await votes("Dirk")], [1, 1, null]);
+    assert.deepEqual([await votes("Bob"), await votes("Cas"), await votes("Dirk")], [1, 1, 1], "iedereen ziet altijd wie stemde");
     now = at("2027-01-14T09:00:00+01:00");
     assert.equal(await g.score("Bob"), 3, "na 2 uur beslist de stand");
   }

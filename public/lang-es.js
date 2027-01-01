@@ -116,8 +116,6 @@ export default {
   "votes.withdraw": "Retirar mi voto",
   "votes.reportedBy": "Denunciada por",
   "votes.refusedBy": "Rechazada por",
-  "votes.who": "¿Quién votó qué? {{up}} a favor, {{down}} en contra",
-  "votes.whoFor": "¿Quién votó qué para {{name}}?",
 
   "fake.button": "🚩 Fake {{n}}/{{needed}}",
   "fake.confirm.one": "¿Denunciar la foto de {{name}} como falsa? Con {{n}} denuncia, {{name}} pierde {{penalty}} Pinkies.",

@@ -116,8 +116,6 @@ export default {
   "votes.withdraw": "Withdraw my vote",
   "votes.reportedBy": "Reported by",
   "votes.refusedBy": "Rejected by",
-  "votes.who": "Who voted what? {{up}} up, {{down}} down",
-  "votes.whoFor": "Who voted what for {{name}}?",
 
   "fake.button": "🚩 Fake {{n}}/{{needed}}",
   "fake.confirm.one": "Report the photo by {{name}} as fake? With {{n}} report it costs {{name}} {{penalty}} Pinkies.",
