@@ -23,6 +23,9 @@ const STATEMENTS = [
      PRIMARY KEY (photo_id, player_id))`,
   `CREATE TABLE IF NOT EXISTS reports (photo_id TEXT NOT NULL, player_id TEXT NOT NULL,
      PRIMARY KEY (photo_id, player_id))`,
+  // Wie het lopende woord afkeurt. Bij genoeg stemmen krijgt het woord de status 'refused'.
+  `CREATE TABLE IF NOT EXISTS refusals (word_id TEXT NOT NULL, player_id TEXT NOT NULL,
+     PRIMARY KEY (word_id, player_id))`,
   // Wat een woord de kiezer opleverde (of kostte).
   `CREATE TABLE IF NOT EXISTS chooser_points (word_id TEXT PRIMARY KEY, points INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word_id TEXT NOT NULL,

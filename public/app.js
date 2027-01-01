@@ -193,7 +193,7 @@ async function home() {
         [["a", 1, "direct"], ["b", 20, "6 uur"], ["c", 33, "12 uur"], ["d", 50, "20 uur"]].map(([size, points, label]) =>
           h("div", {}, h("strong", {}, `${points}`), h("span", { class: `bar ${size}` }), h("span", { class: "muted" }, label))))),
     h("div", { class: "facts" },
-      section("Kies slim 🎯", h("p", {}, "Haalt iemand jouw woord, dan krijg jij de helft van de punten. Lukt het niemand, dan kost het je er 10.")),
+      section("Kies slim 🎯", h("p", {}, "Haalt iemand jouw woord, dan krijg jij de helft van de punten. Lukt het niemand, dan kost het je er 10. Keurt de groep je woord af, dan mag iedereen een nieuw kiezen.")),
       section("Vals spelen? 🚩", h("p", {}, "Meld een foto als fake. Vindt de groep dat ook, dan kost dat de maker punten."))),
     reveal("Start een groep", "", newGroup),
     others.length > 0 && section("Of doe mee met een open groep", others.map((g) => h("div", { class: "row" },
@@ -264,7 +264,7 @@ function render(id, data) {
     },
   }, `🚩 Fake ${reports}/${data.reportsNeeded}`);
   const outcome = (w) => w.status === "won" ? `${nameOf(w.winnerId)} +${w.points}`
-    : w.status === "fake" ? `${nameOf(w.winnerId)}: fake! ${w.points}` : "niet gehaald";
+    : w.status === "fake" ? `${nameOf(w.winnerId)}: fake! ${w.points}` : w.status === "refused" ? "afgekeurd door de groep" : "niet gehaald";
   const invite = () => h("button", { class: "big", onclick: () => run(() => share(`${location.origin}/#/g/${id}`, `Speel mee met ${group.name}`, true)) }, "Nodig anderen uit");
   const toBottom = () => scrollTo(0, document.documentElement.scrollHeight);
   const thread = (wordId, follow) => {
@@ -334,7 +334,12 @@ function render(id, data) {
         : h("p", { class: "muted center" }, "De tijd is om, de foto's worden nog beoordeeld"),
       word.canSubmit && h("button", { class: "big", onclick: () => openCamera(word.word, sendPhoto) }, "📸 Maak een foto"),
       word.canSubmit && !config.cameraRequired && [picker, h("button", { class: "big plain", onclick: () => picker.click() }, "Kies een foto")],
-      word.chosenBy === me.id && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`)));
+      word.chosenBy === me.id && h("p", { class: "muted center" }, `Jouw woord. Wordt het nu gehaald, dan krijg jij ${word.bonus} ${word.bonus === 1 ? "punt" : "punten"}. Lukt het niemand, dan kost het je ${word.tooHard} punten.`),
+      word.chosenBy === me.id && word.refusals > 0 && h("p", { class: "muted center" }, `🚫 ${word.refusals} van ${data.reportsNeeded} stemmen om dit woord af te keuren.`),
+      word.canRefuse && h("p", { class: "center refuse" }, h("button", { class: `small ${word.myRefusal ? "on" : "plain"}`, "aria-pressed": String(word.myRefusal), onclick: () => {
+        if (word.myRefusal || confirm(`"${word.word}" afkeuren? Bij ${data.reportsNeeded} ${data.reportsNeeded === 1 ? "stem" : "stemmen"} vervalt het woord en mag iedereen een nieuw woord kiezen. De eerste wint.${word.held ? " Je bewaarde foto telt dan niet meer." : ""}`))
+          act(`/words/${word.id}/refuse`, { method: "POST", json: { refuse: !word.myRefusal } });
+      } }, `🚫 Woord afkeuren ${word.refusals}/${data.reportsNeeded}`))));
     if (word.held) parts.push(section("🃏 Je pokert",
       image(id, word.held, "photo", `Jouw bewaarde foto van "${word.word}"`),
       h("p", { class: "muted" }, "Alleen jij ziet deze foto. Later insturen levert meer punten op, maar wint een ander eerder of is de tijd om, dan krijg je niets."),
@@ -344,13 +349,23 @@ function render(id, data) {
       } }, "Weggooien")));
   } else if (data.canChoose) {
     const input = draft(id, field("Bijvoorbeeld: zwaan", 40));
-    parts.push(section("Jij mag het woord kiezen", form("Start", async () => {
-      await api(`/groups/${id}/words`, { method: "POST", json: { word: input.value } });
+    const done = async () => {
       input.value = "";
       drafts.delete(id);
       shown = "";
       await refresh();
-    }, input)));
+    };
+    parts.push(section(data.refused ? "Wie kiest het eerst?" : "Jij mag het woord kiezen",
+      data.refused && h("p", {}, `"${data.refused}" is afgekeurd. Iedereen mag nu een nieuw woord kiezen. De eerste wint.`),
+      form("Start", async () => {
+        try {
+          await api(`/groups/${id}/words`, { method: "POST", json: { word: input.value } });
+        } catch (e) {
+          if (e.status === 409) await done(); // een ander was eerder: toon dat woord
+          throw e;
+        }
+        await done();
+      }, input)));
   } else {
     parts.push(section("", h("p", { class: "center" }, `Wachten op ${nameOf(group.pickerId)} voor een nieuw woord.`)));
   }

@@ -185,6 +185,41 @@ try {
     db.close();
   }
 
+  // Een woord afkeuren: 2 van de 2 andere spelers nodig, daarna mag iedereen kiezen en telt het eerste.
+  const { body: g2 } = await call(anna, "POST", "/groups", { name: "Afkeuren", player: "Anna" }, "6.6.6.6");
+  const url2 = `/groups/${g2.id}`;
+  await call(bob, "POST", `${url2}/join`, { player: "Bob" });
+  await call(cas, "POST", `${url2}/join`, { player: "Cas" });
+  const view = async (who) => (await call(who, "GET", url2)).body;
+  const choose = async (who, word) => (await call(who, "POST", `${url2}/words`, { word })).status;
+  assert.equal(await choose(anna, "iets"), 201);
+  const vague = (await view(bob)).word;
+  const refuse = async (who, on = true, word = vague.id) => (await call(who, "POST", `${url2}/words/${word}/refuse`, { refuse: on })).status;
+  assert.deepEqual([vague.canRefuse, (await view(anna)).word.canRefuse], [true, false]);
+  assert.equal(await refuse(anna), 403, "eigen woord");
+  assert.equal(await refuse(randomUUID()), 403, "geen lid");
+  await refuse(bob);
+  await refuse(bob);
+  assert.deepEqual([(await view(bob)).word.refusals, (await view(bob)).word.myRefusal], [1, true], "een stem per speler");
+  await refuse(bob, false);
+  await refuse(cas);
+  assert.equal((await view(anna)).word.refusals, 1, "ingetrokken stem telt niet");
+  const sent = (await call(cas, "POST", `${url2}/photos`, jpeg)).body.id;
+  assert.equal((await view(bob)).word.canRefuse, false);
+  assert.equal(await refuse(bob), 409, "er wacht een foto op een oordeel");
+  for (const who of [anna, bob]) await call(who, "POST", `${url2}/photos/${sent}/vote`, { up: false });
+  const poker = (await call(bob, "POST", `${url2}/photos?hold=1`, jpeg)).body.id;
+  assert.equal(await refuse(bob), 200);
+  const free = await view(cas);
+  assert.deepEqual([free.word, free.refused, free.canChoose, free.history[0].status], [null, "iets", true, "refused"]);
+  assert.deepEqual(free.players.map((p) => p.score), [0, 0, 0], "geen punten of straf");
+  assert.equal((await call(bob, "POST", `${url2}/photos/${poker}/submit`)).status, 409);
+  assert.equal(await refuse(bob), 409, "al afgekeurd");
+  const race = await Promise.all([[anna, "a"], [bob, "b"], [cas, "c"]].map(([who, word]) => choose(who, word)));
+  assert.deepEqual(race.sort(), [201, 409, 409], "de eerste wint");
+  const fresh = await view(bob);
+  assert.deepEqual([fresh.refused, fresh.canChoose, fresh.word.refusals], [null, false, 0]);
+
   // Reacties: ook na afloop, alleen voor leden, verwijderen door de schrijver of de spelleider.
   const talk = `${url}/words/${done.history[0].id}/comments`;
   assert.equal((await call(bob, "POST", talk, { text: " Mooie   zwaan! " })).status, 201);

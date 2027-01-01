@@ -17,6 +17,7 @@ Fotospel voor op je telefoon. De spelleider kiest een woord; wie als eerste een 
 - Wie het woord koos, speelt die ronde niet mee, maar krijgt de helft van de punten (afgerond naar boven) als iemand het haalt. Vervalt het woord omdat het te moeilijk was, dan kost dat de kiezer 10 punten.
 - Is een foto nep (bijvoorbeeld een foto van een scherm), dan kunnen spelers hem melden als fake, ook nog na de winst. Bij genoeg meldingen krijgt de maker strafpunten en vervallen de punten van die foto. De straf is wat de foto waard was, met een minimum van 10 en een maximum van 25. Een score komt nooit onder 0. Nodig: een derde van de andere spelers, minstens 2 (met één andere speler: 1).
 - Spelers kunnen op elk woord reageren, ook na afloop van de ronde. De schrijver en de spelleider kunnen een reactie verwijderen.
+- Spelers kunnen een woord afkeuren, behalve wie het koos. Nodig: evenveel stemmen als bij een fake. Het woord vervalt dan zonder punten of straf, ook voor wie pokert. Daarna mag iedereen een nieuw woord kiezen: de eerste wint. Afkeuren kan niet zolang er een foto op een oordeel wacht.
 - Zonder foto binnen 24 uur vervalt het woord en kiest de spelleider een nieuw woord.
 - Kiest de winnaar binnen 8 uur geen nieuw woord, dan mag de spelleider het ook doen.
 

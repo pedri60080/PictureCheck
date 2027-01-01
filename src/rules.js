@@ -15,8 +15,8 @@ export const MAX_REQUESTS = 20;
 export const MAX_PHOTO_BYTES = 800_000;
 export const MAX_COMMENT = 300; // tekens
 
-// Zoveel meldingen maken een foto fake: een derde van de andere spelers, maar minstens 2.
-// Met één andere speler is 1 genoeg, anders zou melden daar nooit werken.
+// Zoveel meldingen maken een foto fake, en zoveel stemmen keuren een woord af: een derde van de andere spelers, maar minstens 2.
+// Met één andere speler is 1 genoeg, anders zou dat daar nooit werken.
 export const reportsNeeded = (others) => Math.max(1, Math.min(others, Math.max(2, Math.ceil(others / 3))));
 
 export const LIMITS = {

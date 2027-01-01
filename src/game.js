@@ -99,6 +99,25 @@ export async function tick(env, ctx, groupId, now = Date.now()) {
   }
 }
 
+// Genoeg afkeuringen: het woord vervalt zonder punten of straf en iedereen mag een nieuw woord kiezen.
+export async function judgeRefusals(env, ctx, group, word) {
+  const db = env.DB;
+  const tally = await db.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM players WHERE group_id = ?1 AND status = 'active' AND id != ?2) AS others,
+       (SELECT COUNT(*) FROM refusals r JOIN players p ON p.id = r.player_id AND p.status = 'active' WHERE r.word_id = ?3) AS refusals`)
+    .bind(group.id, word.chosen_by, word.id).first();
+  if (tally.refusals < reportsNeeded(tally.others)) return;
+  const res = await db.batch([
+    db.prepare(`UPDATE words SET status = 'refused' WHERE id = ?1 AND status = 'open'
+                AND NOT EXISTS (SELECT 1 FROM photos WHERE word_id = ?1 AND status = 'pending')`).bind(word.id),
+    db.prepare(`UPDATE photos SET status = 'late' WHERE word_id = ?1 AND status = 'held'
+                AND EXISTS (SELECT 1 FROM words WHERE id = ?1 AND status = 'refused')`).bind(word.id),
+  ]);
+  if (res[0].meta.changes)
+    ctx.waitUntil(notify(env, group, {}, `"${word.word}" is afgekeurd. Iedereen mag een nieuw woord kiezen: de eerste wint.`));
+}
+
 // Telt de meldingen en geeft minpunten zodra het er genoeg zijn. Punten die de foto al opleverde vervallen ook.
 export async function judgeReports(env, ctx, group, photo) {
   const db = env.DB;
