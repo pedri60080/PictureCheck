@@ -216,6 +216,9 @@ try {
     assert.match(`${res.status} ${res.headers.get("content-type")}`, /^200 image\//, icon);
   }
 
+  // iPhone-browsers kunnen geen SVG als logo gebruiken en tonen dan een letter.
+  assert.doesNotMatch(await (await fetch(base)).text(), /rel="icon"[^>]*svg/);
+
   // Zoekmachines: de voorpagina wel, de lijst met open groepen niet.
   assert.doesNotMatch(await (await fetch(base)).text(), /noindex/);
   const robots = await fetch(`${base}/robots.txt`);
