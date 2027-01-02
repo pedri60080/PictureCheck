@@ -6,7 +6,7 @@ import { ICONS } from './icons';
 import { computeUserInitials, type UserMenuItem, type UserMenuProfile } from './user-menu.model';
 
 // Overgenomen uit Concepts (libs/shared-ui/ui/user-menu). Toegevoegd voor PictureCheck: triggerLabel, en per
-// item imageUrl, footnote, children (submenu), current, lang en danger. Iconen zijn SVG in plaats van een lettertype.
+// item imageUrl, footnote, children (submenu), current, lang, danger en indent, en opened. Iconen zijn SVG in plaats van een lettertype.
 @Component({
   selector: 'mr-user-menu, app-user-menu',
   standalone: true,
@@ -48,6 +48,7 @@ export class UserMenuComponent {
   readonly disabled = input<boolean>(false);
 
   /** Outputs */
+  readonly opened = output<void>();
   readonly signOut = output<void>();
   readonly itemClick = output<UserMenuItem>();
 
