@@ -1,12 +1,12 @@
 # PictureCheck
 
-Fotospel voor op je telefoon. De spelleider kiest een onderwerp; wie als eerste een foto ervan instuurt **met de eigen pink in beeld**, en genoeg duimpjes krijgt, wint en kiest het volgende onderwerp.
+Fotospel voor op je telefoon. De spelleider kiest een onderwerp; wie als eerste een foto instuurt **met de eigen pink in beeld**, en voldoende goedkeuring krijgt, wint en kiest het volgende onderwerp.
 
 ## Spelregels
 
 - Besloten groep: iedereen met de link kan meedoen. Open groep: staat in de lijst, de spelleider geeft akkoord.
-- Punten heten **Pinkies**. Wie als eerste 100 Pinkies heeft, wint het spel en krijgt een 🏆 achter de naam. Daarna begint iedereen weer op 0 en kiest de winnaar het eerste onderwerp. Komen er twee tegelijk over de 100, dan wint de hoogste stand, en bij gelijke stand de fotograaf.
-- Nachtrust: tussen 23:00 en 7:00 staat de klok stil, in de tijdzone van de spelleider. Insturen en stemmen kan dan gewoon, meldingen wachten tot de ochtend. Alle uren hieronder zijn speeluren.
+- Punten heten **Pinkies**. Wie als eerste 100 Pinkies heeft, wint het spel en krijgt een 🏆 achter de naam. Daarna begint iedereen weer op 0 en bepaalt de winnaar het eerste onderwerp. Als twee spelers gelijktijdig 100 Pinkies behalen, wint de speler met de hoogste stand, en bij gelijke stand de maker van de foto die net is goedgekeurd.
+- Nachtrust: tussen 23:00 en 7:00 staat de speeltijd stil, in de tijdzone van de spelleider. Insturen en stemmen kan dan gewoon, meldingen wachten tot de ochtend. Alle uren hieronder zijn speeluren.
 - Een onderwerp staat 16 speeluren open: precies een etmaal.
 - Alleen de winnaar van een onderwerp krijgt Pinkies, op basis van het moment van insturen. Een moeilijk onderwerp staat langer open en levert meer op: 1, 2, 3 en 4 Pinkies in de eerste vier kwartieren, en daarna:
 
