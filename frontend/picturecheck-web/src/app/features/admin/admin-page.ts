@@ -11,6 +11,7 @@ import { MEMBER_STATUS } from './member-status';
 
 type Group = AdminOverview['groups'][number];
 type User = AdminOverview['users'][number];
+type CodeRequest = AdminOverview['codeRequests'][number];
 
 /** Alle gebruikers en groepen. */
 @Component({
@@ -35,6 +36,12 @@ type User = AdminOverview['users'][number];
           <app-admin-table [name]="part.title" [columns]="part.columns" [rows]="part.users" />
         </app-admin-card>
       }
+      <app-admin-card
+        key="codes"
+        [title]="language.t('admin.codes') + ' (' + all.codeRequests.length + ')'"
+      >
+        <app-admin-table name="codes" [columns]="codeColumns()" [rows]="all.codeRequests" />
+      </app-admin-card>
     } @else {
       <p class="muted center">{{ language.t('loading') }}</p>
     }
@@ -69,6 +76,20 @@ export class AdminPage {
         label: t.t('admin.col.type'),
         value: (group) => t.t(group.isPublic ? 'admin.open' : 'admin.private'),
       },
+    ];
+  });
+
+  protected readonly codeColumns = computed<Column<CodeRequest>[]>(() => {
+    const t = this.language;
+    return [
+      {
+        label: t.t('admin.col.time'),
+        value: (request) => request.at,
+        text: (request) => t.date(request.at),
+      },
+      { label: t.t('admin.col.email'), value: (request) => request.email },
+      { label: t.t('admin.col.version'), value: (request) => request.version ?? '–' },
+      { label: t.t('admin.col.result'), value: (request) => t.t(`admin.code.${request.result}`) },
     ];
   });
 

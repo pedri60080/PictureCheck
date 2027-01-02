@@ -19,6 +19,9 @@ export class ApiError extends Error {
   }
 }
 
+/** De versie van de schermen zoals ze nu op dit toestel draaien; kan ouder zijn dan die van de server. */
+const appVersion = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content ?? '';
+
 export const playerInterceptor: HttpInterceptorFn = (request, next) =>
   next(
     request.clone({
@@ -26,6 +29,7 @@ export const playerInterceptor: HttpInterceptorFn = (request, next) =>
         authorization: `Bearer ${inject(PlayerToken).value()}`,
         'x-lang': inject(Language).code(),
         'x-zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
+        'x-app-version': appVersion,
       },
     }),
   );

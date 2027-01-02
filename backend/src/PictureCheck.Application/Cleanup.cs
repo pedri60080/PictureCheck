@@ -55,6 +55,8 @@ public sealed class Cleanup(GameDb db, IPhotoStore photos)
         await db.Names.Where(n => !n.Owner.StartsWith("account:") && !db.Players.Any(p => p.TokenHash == n.Owner)).ExecuteDeleteAsync();
         long codes = now - Rules.CodeLifetime;
         await db.Codes.Where(c => c.Sent < codes).ExecuteDeleteAsync();
+        long requests = now - Rules.CodeRequestLifetime;
+        await db.CodeRequests.Where(c => c.At < requests).ExecuteDeleteAsync();
         string day = DateTimeOffset.FromUnixTimeMilliseconds(now - Rules.Day).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
         await db.Database.ExecuteSqlAsync($"DELETE FROM limits WHERE day < {day}");
     }

@@ -28,6 +28,8 @@ public static class Rules
     public const long CodeLifetime = 10 * Minute;
     public const int CodeTries = 5;
     public const long CodeWait = Minute; // zo lang tussen twee codes
+    public const long CodeRequestLifetime = 7 * Day; // zo lang ziet de beheerder wie een code aanvroeg
+    public const int CodeRequestsKept = 500;
 
     public const int MaxPlayers = 30;
     public const int MaxRequests = 20;

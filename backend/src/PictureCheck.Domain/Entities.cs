@@ -126,6 +126,18 @@ public sealed class Verdict
     public long At { get; init; }
 }
 
+/// <summary>Een tik op "verstuur code", voor Beheer. Result: refused, failed, sent of used.</summary>
+public sealed class CodeRequest
+{
+    public required string Id { get; init; }
+    public required string Email { get; init; }
+    public long At { get; init; }
+    public required string Result { get; init; }
+
+    /// <summary>De versie van de schermen op het toestel, als dat die meestuurt.</summary>
+    public string? Version { get; init; }
+}
+
 public sealed class Comment
 {
     public required string Id { get; init; }

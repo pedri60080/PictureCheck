@@ -47,6 +47,7 @@ public static class Schema
           player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, deleted_by TEXT)
         """,
         "CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)",
+        "CREATE TABLE IF NOT EXISTS code_requests (id TEXT PRIMARY KEY, email TEXT NOT NULL, at INTEGER NOT NULL, result TEXT NOT NULL, version TEXT)",
         "CREATE TABLE IF NOT EXISTS names (owner TEXT PRIMARY KEY, name TEXT NOT NULL)",
         "CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS passwords (account_id TEXT PRIMARY KEY, hash TEXT NOT NULL)",

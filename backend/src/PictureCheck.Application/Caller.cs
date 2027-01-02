@@ -10,6 +10,9 @@ public sealed class Caller
 
     public string? Zone { get; set; }
 
+    /// <summary>De versie van de schermen op het toestel, of null.</summary>
+    public string? AppVersion { get; set; }
+
     public string IpAddress { get; set; } = "";
 
     /// <summary>Het verzoek kwam niet via het openbare adres (Cloudflare) binnen, maar van het eigen netwerk.</summary>

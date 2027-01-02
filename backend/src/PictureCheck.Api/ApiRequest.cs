@@ -16,6 +16,8 @@ public static partial class ApiRequest
         caller.DeviceHash = token.Success ? Input.Hash(token.Groups[1].Value) : null;
         caller.Language = Texts.ValidLanguage(headers["x-lang"]);
         caller.Zone = PlayClock.ValidZone(headers["x-zone"]);
+        string version = headers["x-app-version"].ToString();
+        caller.AppVersion = AppVersion().IsMatch(version) ? version : null;
         // Achter Cloudflare staat het adres van de speler in een header. Zonder Cloudflare ervoor telt de verbinding.
         string forwarded = headers["cf-connecting-ip"].ToString();
         caller.AtHome = forwarded.Length == 0;
@@ -60,4 +62,7 @@ public static partial class ApiRequest
 
     [GeneratedRegex(@"^Bearer ([0-9a-f-]{36})\z")]
     private static partial Regex BearerToken();
+
+    [GeneratedRegex(@"^[A-Za-z0-9._\-]{1,30}\z")]
+    private static partial Regex AppVersion();
 }

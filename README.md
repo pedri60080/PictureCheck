@@ -91,7 +91,7 @@ Elke speler heeft één naam, in al zijn groepen. Is die in een groep al bezet, 
 
 ## Beheer
 
-Een beheerder ziet alle gebruikers, groepen, onderwerpen, foto's en chats. Hij kan een hele groep verwijderen, met alle foto's en Pinkies, en verder niets wijzigen. Een foto waarmee iemand pokert blijft ook voor hem geheim. Het beheer staat in het gebruikersmenu.
+Een beheerder ziet alle gebruikers, groepen, onderwerpen, foto's en chats. Hij kan een hele groep verwijderen, met alle foto's en Pinkies, en verder niets wijzigen. Een foto waarmee iemand pokert blijft ook voor hem geheim. Onder Codeaanvragen ziet hij wie een inlogcode vroeg (adres, tijd, versie en afloop); die regels worden na 7 dagen gewist. Het beheer staat in het gebruikersmenu.
 
 - Wie beheerder is, staat in `/data/admin.txt`: één e-mailadres per regel. Een wijziging werkt meteen, zonder herstart.
 - Log in met dat adres, **op het eigen netwerk** (rechtstreeks op de poort van de server). Via Cloudflare bestaat het beheer niet: verzoeken met de header `cf-connecting-ip` krijgen een 404. Zet de app dus niet zonder Cloudflare aan het internet.

@@ -4,6 +4,9 @@ WORKDIR /app
 COPY frontend/picturecheck-web/package.json frontend/picturecheck-web/package-lock.json ./
 RUN npm ci
 COPY frontend/picturecheck-web/ ./
+# De versie van de schermen, zodat de server weet wat er op een toestel draait.
+ARG APP_VERSION=dev
+RUN sed -i "s|name=\"app-version\" content=\"dev\"|name=\"app-version\" content=\"$APP_VERSION\"|" src/index.html
 RUN npm run build
 
 # 2. De server.

@@ -17,6 +17,13 @@ export interface Account {
 export type PlayerStatus = 'active' | 'pending' | 'left' | 'removed';
 
 export interface AdminOverview {
+  codeRequests: {
+    id: string;
+    email: string;
+    at: number;
+    result: 'refused' | 'failed' | 'sent' | 'used';
+    version: string | null;
+  }[];
   users: {
     id: string;
     name: string | null;

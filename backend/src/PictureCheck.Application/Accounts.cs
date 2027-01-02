@@ -48,6 +48,11 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
 
         string email = Address(input), device = Device;
         long now = time.Now();
+        // Eerst noteren, zodat ook een geweigerde aanvraag in Beheer staat.
+        CodeRequest request = new() { Id = Input.NewId(), Email = email, At = now, Result = "refused", Version = caller.AppVersion };
+        await db.TryInsertAsync(request);
+        await db.Database.ExecuteSqlAsync(
+            $"DELETE FROM code_requests WHERE id NOT IN (SELECT id FROM code_requests ORDER BY at DESC, rowid DESC LIMIT {Rules.CodeRequestsKept})");
         LoginCode? last = await db.Codes.FirstOrDefaultAsync(c => c.Email == email && c.TokenHash == device);
         if (last is not null && now - last.Sent < Rules.CodeWait)
         {
@@ -72,8 +77,11 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
         {
             log.LogError("Inlogcode niet verstuurd: {Reason}", e.Message);
             await db.Codes.Where(c => c.Email == email && c.TokenHash == device).ExecuteDeleteAsync();
+            await SetResultAsync(request.Id, "failed");
             throw new GameException(502, "mailFailed");
         }
+
+        await SetResultAsync(request.Id, "sent");
     }
 
     /// <summary>Logt in met een wachtwoord. Geeft de namen terug van groepen waar dit toestel dubbel meedeed.</summary>
@@ -122,6 +130,10 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
             throw new GameException(400, "codeExpired"); // net al gebruikt
         }
 
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE code_requests SET result = 'used'
+            WHERE id = (SELECT id FROM code_requests WHERE email = {email} AND result = 'sent' ORDER BY at DESC LIMIT 1)
+            """);
         await db.Database.ExecuteSqlAsync($"INSERT INTO accounts (id, email, created) VALUES ({Input.NewId()}, {email}, {now}) ON CONFLICT (email) DO NOTHING");
         string account = await db.Accounts.Where(a => a.Email == email).Select(a => a.Id).FirstAsync();
         if (await passwords.SetAsync(account, chosen))
@@ -132,6 +144,9 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
 
         return await EnterAsync(account, device);
     }
+
+    private Task SetResultAsync(string request, string result) =>
+        db.CodeRequests.Where(c => c.Id == request).ExecuteUpdateAsync(set => set.SetProperty(c => c.Result, result));
 
     private async Task<List<string>> EnterAsync(string account, string device)
     {
@@ -179,6 +194,7 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
         await db.AtomicAsync(async () =>
         {
             await db.Codes.Where(c => c.Email == account.Email).ExecuteDeleteAsync();
+            await db.CodeRequests.Where(c => c.Email == account.Email).ExecuteDeleteAsync();
             await db.Sessions.Where(s => s.AccountId == account.Id).ExecuteDeleteAsync();
             await db.Names.Where(n => n.Owner == owner).ExecuteDeleteAsync();
             await db.Passwords.Where(p => p.AccountId == account.Id).ExecuteDeleteAsync();

@@ -25,8 +25,10 @@ public sealed class Admin(GameDb db, Accounts accounts, Cleanup cleanup)
             Name = names.GetValueOrDefault(owner) ?? byOwner[owner].LastOrDefault()?.Name,
             Groups = byOwner[owner].Where(p => groupNames.ContainsKey(p.GroupId)).Select(p => new { Id = p.GroupId, Name = groupNames[p.GroupId], p.Status }),
         };
+        List<CodeRequest> requests = await db.CodeRequests.OrderByDescending(c => c.At).ToListAsync();
         return new
         {
+            CodeRequests = requests.Select(c => new { c.Id, c.Email, c.At, c.Result, c.Version }),
             Users = known.Select(a => User(a.Id, Accounts.Owner(a.Id), a.Email, a.Created))
                 .Concat(byOwner.Where(o => !o.Key.StartsWith("account:", StringComparison.Ordinal)).Select(o => User(o.First().Id, o.Key, null, o.First().Joined))),
             Groups = groups.Select(g => new
