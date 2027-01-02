@@ -35,7 +35,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
             }
 
             List<Photo> pending = await db.PendingPhotosAsync(word.Id);
-            // Vertrekt er een speler, dan kunnen de meldingen en stemmen die er al liggen ineens genoeg zijn.
+            // Vertrekt er een speler of is een gast lang weg, dan kunnen de meldingen en stemmen die er al liggen ineens genoeg zijn.
             bool faked = false;
             foreach (Photo photo in pending)
             {
@@ -55,7 +55,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
                 }
                 else if (PlayClock.PlayTime(word.Created, now, group.Zone) < Rules.RefuseWindow)
                 {
-                    // Na de eerste uren ligt het vast, ook als er door een vertrek ineens genoeg stemmen zijn.
+                    // Na de eerste uren ligt het vast, ook als er met minder spelers ineens genoeg stemmen zijn.
                     await JudgeRefusalsAsync(group, word);
                 }
 
@@ -73,7 +73,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
     /// Punten die de foto al opleverde vervallen ook.</summary>
     public async Task<bool> JudgeReportsAsync(Group group, Photo photo)
     {
-        int others = await db.ActivePlayers(group.Id).CountAsync(p => p.Id != photo.PlayerId);
+        int others = await db.Voters(group.Id, time.Now()).CountAsync(p => p.Id != photo.PlayerId);
         if ((await db.ReportsOnAsync(photo.Id)).Count < Rules.ReportsNeeded(others))
         {
             return false;
@@ -153,7 +153,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
     // Genoeg afkeuringen: het onderwerp vervalt, de kiezer krijgt een kleine straf en iedereen mag een nieuw kiezen.
     private async Task JudgeRefusalsAsync(Group group, Word word)
     {
-        int others = await db.ActivePlayers(group.Id).CountAsync(p => p.Id != word.ChosenBy);
+        int others = await db.Voters(group.Id, time.Now()).CountAsync(p => p.Id != word.ChosenBy);
         if ((await db.RefusalsOnAsync(word.Id)).Count < Rules.RefusalsNeeded(others))
         {
             return;
@@ -195,7 +195,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
         }
 
         List<Vote> votes = await db.VotesOnAsync(photo.Id);
-        int voters = await db.ActivePlayers(group.Id).CountAsync(p => p.Id != photo.PlayerId);
+        int voters = await db.Voters(group.Id, now).CountAsync(p => p.Id != photo.PlayerId);
         string? verdict = Rules.Verdict(votes.Count(v => v.Up), votes.Count(v => !v.Up), voters, PlayClock.PlayTime(reviewAt, now, group.Zone));
         if (verdict is null)
         {

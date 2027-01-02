@@ -43,7 +43,7 @@ builder.Services.AddHostedService<UpkeepTimer>();
 WebApplication app = builder.Build();
 await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
 {
-    await Schema.PrepareAsync(scope.ServiceProvider.GetRequiredService<GameDb>());
+    await Schema.PrepareAsync(scope.ServiceProvider.GetRequiredService<GameDb>(), TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
 }
 
 app.UseWhen(context => context.Request.Path.StartsWithSegments("/api"), api => api.UseMiddleware<ApiErrors>());

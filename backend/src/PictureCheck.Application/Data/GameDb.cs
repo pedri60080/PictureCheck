@@ -58,6 +58,10 @@ public sealed partial class GameDb(DbContextOptions<GameDb> options) : DbContext
     public IQueryable<Player> ActivePlayers(string groupId) =>
         Players.Where(p => p.GroupId == groupId && p.Status == PlayerStatus.Active);
 
+    /// <summary>Wie meetelt voor het aantal benodigde stemmen: spelers met een account, en gasten die pas nog keken.</summary>
+    public IQueryable<Player> Voters(string groupId, long now) =>
+        ActivePlayers(groupId).Where(p => p.TokenHash.StartsWith("account:") || p.Seen > now - Rules.GuestIdle);
+
     public Task<Word?> CurrentWordAsync(string groupId) =>
         Words.Where(w => w.GroupId == groupId).OrderByDescending(w => w.Created).ThenByDescending(w => w.RowId).FirstOrDefaultAsync();
 

@@ -21,7 +21,18 @@ public sealed class Groups(
         string owner = await accounts.IdentityAsync();
         Player? me = await db.Players.FirstOrDefaultAsync(p => p.GroupId == groupId && p.TokenHash == owner);
         Group? group = me?.Status == PlayerStatus.Active ? await db.Groups.FirstOrDefaultAsync(g => g.Id == groupId) : null;
-        return group is null ? throw new GameException(403, "notMember") : (me!, group);
+        if (group is null)
+        {
+            throw new GameException(403, "notMember");
+        }
+
+        long now = time.Now();
+        if (now - me!.Seen >= Rules.SeenStep)
+        {
+            await db.Players.Where(p => p.Id == me.Id).ExecuteUpdateAsync(set => set.SetProperty(p => p.Seen, now));
+        }
+
+        return (me, group);
     }
 
     /// <summary>Zoals MemberAsync, maar werkt eerst de stand bij.</summary>
@@ -60,7 +71,7 @@ public sealed class Groups(
             });
             return await db.TryInsertAsync(new Player
             {
-                Id = playerId, GroupId = groupId, Name = playerName, TokenHash = owner, Status = PlayerStatus.Active, Joined = now,
+                Id = playerId, GroupId = groupId, Name = playerName, TokenHash = owner, Status = PlayerStatus.Active, Joined = now, Seen = now,
             });
         });
         await names.SetAsync(owner, playerName);
@@ -103,8 +114,8 @@ public sealed class Groups(
 
         // Wie eerder zelf wegging, komt terug met zijn oude punten, maar sluit achteraan aan.
         await db.Database.ExecuteSqlAsync($"""
-            INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES ({Input.NewId()}, {id}, {await names.FreeAsync(id, name, me?.Id)}, {owner}, {status}, {time.Now()})
-            ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined WHERE status IN ('left', 'pending')
+            INSERT INTO players (id, group_id, name, token_hash, status, joined, seen) VALUES ({Input.NewId()}, {id}, {await names.FreeAsync(id, name, me?.Id)}, {owner}, {status}, {time.Now()}, {time.Now()})
+            ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined, seen = excluded.seen WHERE status IN ('left', 'pending')
             """);
         await names.SetAsync(owner, name);
         if (status == PlayerStatus.Pending)

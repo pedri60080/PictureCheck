@@ -19,7 +19,7 @@ public static class Schema
         """
         CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, name TEXT NOT NULL,
           token_hash TEXT NOT NULL, status TEXT NOT NULL, score INTEGER NOT NULL DEFAULT 0,
-          push TEXT, joined INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, UNIQUE (group_id, token_hash))
+          push TEXT, joined INTEGER NOT NULL, wins INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, UNIQUE (group_id, token_hash))
         """,
         """
         CREATE TABLE IF NOT EXISTS words (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word TEXT NOT NULL,
@@ -64,7 +64,7 @@ public static class Schema
         "INSERT OR IGNORE INTO meta (key, value) VALUES ('rules', 'pinkies')",
     ];
 
-    public static async Task PrepareAsync(GameDb db)
+    public static async Task PrepareAsync(GameDb db, long now)
     {
         // Van voor v2.0.0: dan missen er kolommen. Die stap zit alleen in de Node-versie.
         int old = (await db.Database.SqlQuery<int>(
@@ -98,6 +98,15 @@ public static class Schema
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE groups ADD COLUMN invite TEXT");
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE groups ADD COLUMN link_reset INTEGER NOT NULL DEFAULT 0");
                 await db.Database.ExecuteSqlRawAsync("UPDATE groups SET invite = lower(hex(randomblob(8)))");
+            }
+
+            // Toegevoegd na v3.2.5. Van bestaande spelers is niet bekend wanneer ze keken, dus de dag begint nu.
+            int seen = (await db.Database.SqlQuery<int>(
+                $"SELECT COUNT(*) AS Value FROM pragma_table_info('players') WHERE name = 'seen'").ToListAsync())[0];
+            if (seen == 0)
+            {
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE players ADD COLUMN seen INTEGER NOT NULL DEFAULT 0");
+                await db.Database.ExecuteSqlAsync($"UPDATE players SET seen = {now}");
             }
 
             return true;

@@ -16,6 +16,8 @@ public static class Rules
     public const long AutoApproveAfter = 2 * Hour;
     public const long PickTimeout = Hour; // daarna mag iedereen het onderwerp kiezen
     public const long RefuseWindow = 8 * Hour; // zo lang kun je een onderwerp afkeuren
+    public const long GuestIdle = Day; // een gast die zo lang niet keek, telt niet mee voor het aantal stemmen
+    public const long SeenStep = 5 * Minute; // zo precies houden we bij wanneer iemand keek
     public const long RefuseWait = 2 * Hour; // zo lang kan wie afkeurt geen foto insturen
 
     public const int Goal = 100; // wie dit als eerste heeft, wint het spel
