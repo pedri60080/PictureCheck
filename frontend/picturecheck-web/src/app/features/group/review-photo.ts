@@ -5,11 +5,12 @@ import { PendingPhoto } from '../../core/models';
 import { Photo } from '../../shared/photo';
 import { GroupStore } from './group-store';
 import { ReportButton } from './report-button';
+import { Thumb } from './thumb';
 import { Voters } from './voters';
 
 @Component({
   selector: 'app-review-photo',
-  imports: [Photo, ReportButton, Voters],
+  imports: [Photo, ReportButton, Thumb, Voters],
   template: `
     @let p = photo();
     <section>
@@ -41,18 +42,18 @@ import { Voters } from './voters';
       } @else {
         <p class="muted">{{ language.t('review.question') }}</p>
         @if (own()) {
-          <p>👍 {{ p.up }} &nbsp; 👎 {{ p.down }}</p>
+          <p><app-thumb [up]="true" /> {{ p.up }} &nbsp; <app-thumb [up]="false" /> {{ p.down }}</p>
         } @else {
           <div class="votes">
             <button [class]="p.myVote === true ? 'on' : 'plain'" type="button" (click)="vote(true)">
-              👍 {{ p.up }}
+              <app-thumb [up]="true" /> {{ p.up }}
             </button>
             <button
               [class]="p.myVote === false ? 'on' : 'plain'"
               type="button"
               (click)="vote(false)"
             >
-              👎 {{ p.down }}
+              <app-thumb [up]="false" /> {{ p.down }}
             </button>
           </div>
         }

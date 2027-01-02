@@ -2,13 +2,22 @@ import { Component, computed, inject, input } from '@angular/core';
 
 import { Vote } from '../../core/models';
 import { GroupStore } from './group-store';
+import { Thumb } from './thumb';
 
 /** Wie wat stemde of meldde. Wie niets deed, blijft ongenoemd. */
 @Component({
   selector: 'app-voters',
+  imports: [Thumb],
   template: `
     @for (row of rows(); track row.icon) {
-      <p>{{ row.icon }} {{ store.names(row.players) }}</p>
+      <p>
+        @if (row.icon === '🚩') {
+          {{ row.icon }}
+        } @else {
+          <app-thumb [up]="row.icon === '👍'" />
+        }
+        {{ store.names(row.players) }}
+      </p>
     }
   `,
 })

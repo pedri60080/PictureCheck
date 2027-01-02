@@ -1,9 +1,21 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 
 import { Api, ApiError } from '../../core/api';
 import { Language } from '../../core/language';
 import { singleAction } from '../../core/toast';
+import { IDEAS } from '../../i18n/ideas';
 import { GroupStore } from './group-store';
+
+const SHOWN = 3;
+
+function shuffled(length: number): number[] {
+  const order = Array.from({ length }, (_, index) => index);
+  for (let i = length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
 
 @Component({
   selector: 'app-choose-word',
@@ -22,6 +34,14 @@ import { GroupStore } from './group-store';
         />
         <button class="big" [disabled]="action.busy()">{{ language.t('word.start') }}</button>
       </form>
+      <div class="ideas">
+        @for (idea of ideas(); track idea) {
+          <button type="button" class="small plain" (click)="word.value = idea">{{ idea }}</button>
+        }
+        <button type="button" class="small plain more" (click)="shuffle()">
+          {{ language.t('word.more') }}
+        </button>
+      </div>
     </section>
   `,
 })
@@ -30,6 +50,16 @@ export class ChooseWord {
   protected readonly action = singleAction();
   private readonly api = inject(Api);
   private readonly store = inject(GroupStore);
+
+  // Een willekeurige volgorde van de lijst; daaruit tonen we er steeds drie.
+  private readonly order = signal(shuffled(IDEAS['nl'].length));
+  private readonly from = signal(0);
+  protected readonly ideas = computed(() => {
+    const list = IDEAS[this.language.code()] ?? IDEAS['nl'];
+    return this.order()
+      .slice(this.from(), this.from() + SHOWN)
+      .map((index) => list[index]);
+  });
 
   /** Waarom iedereen mag kiezen; wie het eerst is, wint. */
   protected readonly race = computed(() => {
@@ -52,6 +82,17 @@ export class ChooseWord {
       ? this.language.t('word.chooseBefore', { time: this.language.when(anyoneAt) })
       : this.language.t('word.chooseLate');
   });
+
+  protected shuffle(): void {
+    const next = this.from() + SHOWN;
+    // Pas als alles voorbij is gekomen, opnieuw schudden.
+    if (next + SHOWN > this.order().length) {
+      this.order.set(shuffled(this.order().length));
+      this.from.set(0);
+    } else {
+      this.from.set(next);
+    }
+  }
 
   protected start(word: string): void {
     void this.action.run(async () => {

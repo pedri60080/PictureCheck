@@ -17,6 +17,7 @@ import { LoadError } from '../../shared/load-error';
 import { ChatTab } from './chat-tab';
 import { GroupStore } from './group-store';
 import { Join } from './join';
+import { PushPrompt } from './push-prompt';
 import { RankingTab } from './ranking-tab';
 import { SettingsTab } from './settings-tab';
 import { WordTab } from './word-tab';
@@ -27,7 +28,7 @@ const POLL = 8000;
 
 @Component({
   selector: 'app-group',
-  imports: [ChatTab, Join, LoadError, RankingTab, SettingsTab, WordTab],
+  imports: [ChatTab, Join, LoadError, PushPrompt, RankingTab, SettingsTab, WordTab],
   providers: [GroupStore],
   host: { '(document:visibilitychange)': 'poll()' },
   template: `
@@ -37,6 +38,7 @@ const POLL = 8000;
       <app-join [invite]="invite" />
     } @else if (store.state(); as state) {
       <h1>{{ state.group.name }}</h1>
+      <app-push-prompt />
       <div [hidden]="tab() !== 'word'"><app-word-tab /></div>
       <div [hidden]="tab() !== 'chat'"><app-chat-tab [visible]="tab() === 'chat'" /></div>
       <div [hidden]="tab() !== 'ranking'"><app-ranking-tab /></div>
