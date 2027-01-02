@@ -7,7 +7,9 @@ import {
   UrlTree,
 } from '@angular/router';
 
+import { Api } from './core/api';
 import { Language } from './core/language';
+import { MyGroup } from './core/models';
 import { PlayerToken } from './core/player-token';
 import { Session } from './core/session';
 
@@ -27,6 +29,22 @@ function restorePlayer(route: ActivatedRouteSnapshot): UrlTree {
   return inject(Router).parseUrl('/');
 }
 
+/** Wie in één groep speelt, komt bij het openen van de app meteen daar uit. Daarna is Home gewoon te bereiken. */
+async function onlyGroup(): Promise<boolean | UrlTree> {
+  const router = inject(Router);
+  if (router.navigated) return true;
+  try {
+    const mine = await inject(Api).get<MyGroup[]>('/mine');
+    return mine.length === 1 && mine[0].status === 'active'
+      ? router.createUrlTree(['/g', mine[0].id])
+      : true;
+  } catch {
+    return true; // lukt het niet, dan toont Home zelf wat er mis is
+  }
+}
+
+const home = () => import('./features/home/home-page').then((m) => m.HomePage);
+
 // Deze adressen staan in uitnodigingen, herstellinks en pushberichten (sw.js): niet veranderen.
 export const routes: Routes = [
   {
@@ -42,8 +60,6 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/admin-group').then((m) => m.AdminGroupPage),
   },
   { path: 'herstel/:token', canActivate: [restorePlayer], children: [] },
-  {
-    path: '**',
-    loadComponent: () => import('./features/home/home-page').then((m) => m.HomePage),
-  },
+  { path: '', pathMatch: 'full', canActivate: [onlyGroup], loadComponent: home },
+  { path: '**', loadComponent: home },
 ];
