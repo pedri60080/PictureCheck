@@ -98,6 +98,8 @@ export interface Player {
   wins: number;
   /** Speelt zonder account. */
   guest: boolean;
+  /** Keek een dag niet in de groep en telt niet mee voor het aantal stemmen. */
+  idle: boolean;
 }
 
 export interface Vote {
@@ -179,7 +181,14 @@ export interface PastWord extends Reportable {
 export interface GroupState {
   now: number;
   reportsNeeded: number;
-  group: { id: string; name: string; isPublic: boolean; hostId: string; pickerId: string; invite: string };
+  group: {
+    id: string;
+    name: string;
+    isPublic: boolean;
+    hostId: string;
+    pickerId: string;
+    invite: string;
+  };
   me: { id: string; isHost: boolean; push: boolean; email: string | null };
   canChoose: boolean;
   race: { why: 'refused' | 'expired' | 'late'; word?: string } | null;

@@ -177,6 +177,8 @@
   "ranking.wins.one": "{{n}} partie gagnée",
   "ranking.wins.other": "{{n}} parties gagnées",
   "ranking.guest": "invité",
+  "ranking.idle": "inactif",
+  "ranking.idleInfo": "Inactif : n'a pas consulté le groupe depuis 24 heures. Ne compte pas dans le nombre de votes nécessaires.",
   "ranking.you": "(toi)",
   "ranking.words": "Sujets précédents",
   "outcome.fake": "{{name}} : fake ! {{points}}, signalé par {{names}}",

@@ -177,6 +177,8 @@
   "ranking.wins.one": "{{n}} partida ganada",
   "ranking.wins.other": "{{n}} partidas ganadas",
   "ranking.guest": "invitado",
+  "ranking.idle": "inactivo",
+  "ranking.idleInfo": "Inactivo: lleva 24 horas sin mirar el grupo. No cuenta para el número de votos necesarios.",
   "ranking.you": "(tú)",
   "ranking.words": "Temas anteriores",
   "outcome.fake": "{{name}}: ¡fake! {{points}}, denunciada por {{names}}",

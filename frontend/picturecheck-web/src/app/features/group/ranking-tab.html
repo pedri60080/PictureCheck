@@ -4,7 +4,7 @@
   <h2>{{ language.t('ranking.title') }}</h2>
   <p class="muted">{{ language.t('ranking.goal', { goal: data.goal }) }}</p>
   @for (player of data.players; track player.id) {
-    <div class="row" [class.me]="player.id === data.me.id">
+    <div class="row" [class.me]="player.id === data.me.id" [class.idle]="player.idle">
       <span class="rank">{{ rank(player) }}</span>
       <span class="name"
         >{{ player.name }}{{ player.id === data.group.hostId ? ' ★' : ''
@@ -17,8 +17,14 @@
         @if (player.guest) {
           <small class="guest">{{ language.t('ranking.guest') }}</small>
         }
+        @if (player.idle) {
+          <small class="guest">💤 {{ language.t('ranking.idle') }}</small>
+        }
       </span>
       <strong class="score">{{ player.score }}</strong>
     </div>
+  }
+  @if (anyIdle()) {
+    <p class="muted">💤 {{ language.t('ranking.idleInfo') }}</p>
   }
 </section>

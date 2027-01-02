@@ -177,6 +177,8 @@
   "ranking.wins.one": "{{n}} spel gewonnen",
   "ranking.wins.other": "{{n}} spellen gewonnen",
   "ranking.guest": "gast",
+  "ranking.idle": "inactief",
+  "ranking.idleInfo": "Inactief: 24 uur niet in de groep gekeken. Telt niet mee voor het aantal stemmen dat nodig is.",
   "ranking.you": "(jij)",
   "ranking.words": "Eerdere onderwerpen",
   "outcome.fake": "{{name}}: fake! {{points}}, gemeld door {{names}}",
