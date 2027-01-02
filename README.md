@@ -90,9 +90,8 @@ De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` 
 | `SMTP_USER` | gebruikersnaam, bij Resend `resend` |
 | `SMTP_PASS` | wachtwoord, bij Resend een API-sleutel |
 | `MAIL_FROM` | afzender, op een domein dat bij de mailserver is goedgekeurd; standaard gelijk aan `SMTP_USER` |
-| `RESEND_WEBHOOK_SECRET` | optioneel: ondertekensleutel (`whsec_…`) van een webhook in Resend |
 
-Weigert de mailprovider van de speler een code, dan ziet hij dat op het inlogscherm. Maak daarvoor in Resend onder **Webhooks** een webhook naar `https://jouw.adres/api/mail/events` met de gebeurtenissen `email.bounced`, `email.suppressed` en `email.failed`, en zet de sleutel in `RESEND_WEBHOOK_SECRET`.
+Weigert de mailprovider van de speler een code, dan ziet hij dat op het inlogscherm. Maak daarvoor in Resend onder **Webhooks** een webhook naar `https://jouw.adres/api/mail/events` met de gebeurtenissen `email.bounced`, `email.suppressed` en `email.failed`, en zet de ondertekensleutel (`whsec_…`) in `/data/resend-webhook.txt`. Een wijziging werkt meteen, zonder herstart. Zonder dit bestand bestaat de ingang niet.
 
 Elke speler heeft één naam, in al zijn groepen. Is die in een groep al bezet, dan komt er daar een cijfer achter.
 
