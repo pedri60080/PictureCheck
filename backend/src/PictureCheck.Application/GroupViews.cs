@@ -168,7 +168,11 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         string Id, string PlayerId, long Created, bool InReview, long? ReviewAt, long? AutoAt, List<long[]> Nights, int Points, int Up, int Down, List<VoteView> Votes,
         bool? MyVote, int Reports, bool MyReport, List<string>? Reporters, int Penalty);
 
-    private static object PlayerView(Player p) => new { p.Id, p.Name, p.Score, p.Wins, p.Status };
+    // Alleen of er een account achter zit, niet welk.
+    private static object PlayerView(Player p) => new
+    {
+        p.Id, p.Name, p.Score, p.Wins, p.Status, Guest = !p.TokenHash.StartsWith("account:", StringComparison.Ordinal),
+    };
 
     private async Task<object> WordAsync(Word word, Player me, Group group, List<Player> active, List<PhotoView> photos, long now)
     {

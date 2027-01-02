@@ -79,7 +79,7 @@
   "error.mailFailed": "The email could not be sent. Try again later.",
   "error.codeWrong": "This code is not correct.",
   "error.codeExpired": "This code has expired or was tried too often. Ask for a new one.",
-  "mail.subject": "{{code}} is your PictureCheck code",
+  "mail.subject": "Your PictureCheck sign-in code",
   "mail.text": "Your PictureCheck code is {{code}}.\n\nEnter it on the device where you asked for it. The code works for 10 minutes. Don't share it with anyone.\n\nDidn't ask for a code? Then you don't need to do anything.\n",
   "error.passwordWrong": "Email address or password is incorrect. No password yet? Then request a code.",
   "error.passwordShort": "Choose a password of at least {{min}} characters.",

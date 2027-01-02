@@ -21,8 +21,9 @@ const smtp = createServer((socket) => {
       buffer = buffer.slice(end + 2);
       if (data) {
         if (line !== ".") { data.push(line); continue; }
-        const raw = data.join("\n"), decode = (text) => Buffer.from(text, "base64").toString();
-        mails.push({ ...mail, raw, subject: decode(raw.match(/=\?UTF-8\?B\?(.+)\?=/)[1]), text: decode(raw.split("\n\n")[1]) });
+        const raw = data.join("\n"), header = raw.match(/^Subject: (.*)$/m)[1], encoded = header.match(/^=\?UTF-8\?B\?(.+)\?=$/);
+        const body = raw.slice(raw.indexOf("\n\n") + 2).replace(/=\n/g, "").replace(/(=[0-9A-F]{2})+/g, (hex) => Buffer.from(hex.replaceAll("=", ""), "hex").toString());
+        mails.push({ ...mail, raw, subject: encoded ? Buffer.from(encoded[1], "base64").toString() : header, text: body });
         data = null;
         socket.write("250 ok\r\n");
       } else if (line.startsWith("EHLO")) socket.write("250-test\r\n250-SIZE 1000\r\n250 AUTH PLAIN\r\n");
@@ -48,7 +49,7 @@ const ask = (token, email, ip, lang) => call(token, "POST", "/login", { email },
 const secret = "een goed wachtwoord";
 const verify = (token, email, code, password = secret) => call(token, "POST", "/login/verify", { email, code, password });
 const login = (token, email, password = secret, ip = randomUUID()) => call(token, "POST", "/login/password", { email, password }, ip);
-const lastCode = () => mails.at(-1).subject.match(/\d{6}/)[0];
+const lastCode = () => mails.at(-1).text.match(/\d{6}/)[0];
 const signIn = async (token, email) => {
   assert.equal((await ask(token, email, randomUUID())).status, 200);
   const res = await verify(token, email, lastCode());
@@ -72,7 +73,7 @@ try {
   assert.equal((await ask(phone, " Anna@Example.com ", "1.1.1.1", "de")).status, 200);
   const mail = mails.at(-1);
   assert.deepEqual([mail.to, mail.auth], ["RCPT TO:<anna@example.com>", ["", "app@example.com", "aaaabbbbcccc"]]);
-  assert.match(mail.subject, /^\d{6} ist dein Code/);
+  assert.match(mail.subject, /^Dein Anmeldecode/);
   assert.match(mail.text, new RegExp(`ist ${lastCode()}\\.`));
   assert.equal((await ask(phone, "anna@example.com")).status, 429, "niet twee codes vlak na elkaar");
 

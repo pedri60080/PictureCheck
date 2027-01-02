@@ -79,7 +79,7 @@
   "error.mailFailed": "E-mailul nu a putut fi trimis. Încearcă din nou mai târziu.",
   "error.codeWrong": "Acest cod nu este corect.",
   "error.codeExpired": "Acest cod a expirat sau a fost încercat de prea multe ori. Cere un cod nou.",
-  "mail.subject": "{{code}} este codul tău PictureCheck",
+  "mail.subject": "Codul tău de conectare PictureCheck",
   "mail.text": "Codul tău PictureCheck este {{code}}.\n\nIntrodu-l pe dispozitivul pe care l-ai cerut. Codul este valabil 10 minute. Nu îl da nimănui.\n\nNu ai cerut niciun cod? Atunci nu trebuie să faci nimic.\n",
   "error.passwordWrong": "Adresa de e-mail sau parola nu este corectă. Nu ai încă o parolă? Cere un cod.",
   "error.passwordShort": "Alege o parolă de cel puțin {{min}} caractere.",

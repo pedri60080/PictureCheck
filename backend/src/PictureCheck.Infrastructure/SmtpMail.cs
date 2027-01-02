@@ -32,10 +32,10 @@ public sealed class SmtpMail(SmtpOptions options) : IMailSender
         string date = DateTimeOffset.UtcNow.ToString("ddd, dd MMM yyyy HH:mm:ss '+0000'", CultureInfo.InvariantCulture);
         await SayAsync(string.Join("\r\n",
         [
-            $"From: PictureCheck <{from}>", $"To: <{to}>", $"Subject: =?UTF-8?B?{Base64(subject)}?=",
+            $"From: PictureCheck <{from}>", $"To: <{to}>", $"Subject: {Header(subject)}",
             $"Date: {date}", $"Message-ID: <{Guid.NewGuid()}@{from.Split('@')[^1]}>",
-            "Auto-Submitted: auto-generated", "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64",
-            "", .. Base64(text).Chunk(76).Select(line => new string(line)), ".",
+            "Auto-Submitted: auto-generated", "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: quoted-printable",
+            "", .. QuotedPrintable(text), ".",
         ]), "250", "bericht");
         await WriteAsync("QUIT");
 
@@ -77,6 +77,38 @@ public sealed class SmtpMail(SmtpOptions options) : IMailSender
         SslStream secure = new(plain);
         await secure.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = options.Host }, stop);
         return secure;
+    }
+
+    // Alleen coderen wat niet anders kan: spamfilters wantrouwen onnodig base64.
+    private static string Header(string text) => text.All(c => c is >= ' ' and <= '~') ? text : $"=?UTF-8?B?{Base64(text)}?=";
+
+    // Leesbare tekst, in regels van hoogstens 76 tekens (RFC 2045).
+    private static IEnumerable<string> QuotedPrintable(string text)
+    {
+        foreach (string source in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(source);
+            StringBuilder line = new();
+            for (int i = 0; i < bytes.Length; i++)
+            {
+                byte b = bytes[i];
+                // Een spatie aan het eind valt anders weg.
+                bool plain = (b is >= 33 and <= 126 && b != '=') || (b == ' ' && i < bytes.Length - 1);
+                string part = plain ? ((char)b).ToString() : $"={b:X2}";
+                if (line.Length + part.Length > 75)
+                {
+                    yield return Stuff($"{line}=");
+                    line.Clear();
+                }
+
+                line.Append(part);
+            }
+
+            yield return Stuff(line.ToString());
+        }
+
+        // Een punt aan het begin betekent in SMTP het einde van het bericht.
+        static string Stuff(string line) => line.StartsWith('.') ? $"=2E{line[1..]}" : line;
     }
 
     private static string Base64(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text));

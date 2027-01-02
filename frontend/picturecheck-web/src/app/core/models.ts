@@ -92,6 +92,8 @@ export interface Player {
   name: string;
   score: number;
   wins: number;
+  /** Speelt zonder account. */
+  guest: boolean;
 }
 
 export interface Vote {

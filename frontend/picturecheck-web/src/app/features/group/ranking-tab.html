@@ -14,6 +14,9 @@
             >🏆{{ player.wins > 1 ? ' ' + player.wins : '' }}</span
           >
         }
+        @if (player.guest) {
+          <small class="guest">{{ language.t('ranking.guest') }}</small>
+        }
       </span>
       <strong class="score">{{ player.score }}</strong>
     </div>

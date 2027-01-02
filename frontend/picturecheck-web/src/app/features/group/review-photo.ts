@@ -15,12 +15,16 @@ import { Voters } from './voters';
     @let p = photo();
     <section>
       <h2>{{ own() ? language.t('photo.yours') : language.t('photo.of', { name: name() }) }}</h2>
-      <app-photo
-        [group]="store.id"
-        [photo]="p.id"
-        kind="photo"
-        [caption]="language.t('photo.caption', { word: word(), name: name() })"
-      />
+      <!-- Een foto van een ander in de wachtrij zie je pas als hij aan de beurt is. -->
+      @let visible = own() || p.inReview;
+      @if (visible) {
+        <app-photo
+          [group]="store.id"
+          [photo]="p.id"
+          kind="photo"
+          [caption]="language.t('photo.caption', { word: word(), name: name() })"
+        />
+      }
       <p class="center">
         {{
           language.t('review.info', {
@@ -38,7 +42,12 @@ import { Voters } from './voters';
         </p>
       }
       @if (!p.inReview) {
-        <p class="muted">{{ language.t('review.queue') }}</p>
+        <p class="muted">
+          {{ language.t('review.queue') }}
+          @if (!visible) {
+            {{ language.t('review.later') }}
+          }
+        </p>
       } @else {
         <p class="muted">{{ language.t('review.question') }}</p>
         @if (own()) {
@@ -59,7 +68,7 @@ import { Voters } from './voters';
         }
         <div class="ballot"><app-voters [votes]="p.votes" /></div>
       }
-      @if (!own() || p.reports > 0) {
+      @if (visible && (!own() || p.reports > 0)) {
         <div class="fakes">
           <app-report-button [photo]="p.id" [maker]="name()" [report]="p" />
         </div>
