@@ -148,7 +148,7 @@
   "review.autoReject": "Rejected automatically in",
   "review.later": "You'll see it when it's its turn.",
   "review.queue": "In the queue behind an earlier photo.",
-  "review.question": "Can you see the topic and a pinkie? A photo of a picture or a screen does not count. Without votes, time decides: approved after 2 hours.",
+  "review.question": "Live photo of the topic, with a pinkie in view?",
   "attempts.earlier": "Earlier attempts",
   "attempts.title": "Attempts at \"{{word}}\"",
   "verdict.approved": "🏆 Won",

@@ -148,7 +148,7 @@
   "review.autoReject": "Refusée automatiquement dans",
   "review.later": "Tu la verras quand ce sera son tour.",
   "review.queue": "En file d'attente derrière une photo plus ancienne.",
-  "review.question": "Tu vois le sujet et un petit doigt ? Une photo d'une image ou d'un écran ne compte pas. Sans votes, le temps décide : acceptée après 2 heures.",
+  "review.question": "Photo en direct du sujet, avec le petit doigt ?",
   "attempts.earlier": "Essais précédents",
   "attempts.title": "Essais pour « {{word}} »",
   "verdict.approved": "🏆 Gagné",
