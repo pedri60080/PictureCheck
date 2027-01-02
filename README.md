@@ -5,7 +5,7 @@ Fotospel voor op je telefoon. De spelleider kiest een onderwerp; wie als eerste 
 ## Spelregels
 
 - Besloten groep: iedereen met de link kan meedoen. Open groep: staat in de lijst, de spelleider geeft akkoord.
-- Punten heten **Pinkies**. Wie als eerste 100 Pinkies heeft, wint het spel en krijgt een 🏆 achter de naam. Daarna begint iedereen weer op 0 en bepaald de winnaar het eerste onderwerp. Als twee spelers gelijktijdig 100 Pinkies behalen, wint de speler met de hoogste stand, bij gelijke stand de speler die de laatste foto heeft ingestuurd.
+- Punten heten **Pinkies**. Wie als eerste 100 Pinkies heeft, wint het spel en krijgt een 🏆 achter de naam. Daarna begint iedereen weer op 0 en bepaalt de winnaar het eerste onderwerp. Als twee spelers gelijktijdig 100 Pinkies behalen, wint de speler met de hoogste stand, en bij gelijke stand de maker van de foto die net is goedgekeurd.
 - Nachtrust: tussen 23:00 en 7:00 staat de speeltijd stil, in de tijdzone van de spelleider. Insturen en stemmen kan dan gewoon, meldingen wachten tot de ochtend. Alle uren hieronder zijn speeluren.
 - Een onderwerp staat 16 speeluren open: precies een etmaal.
 - Alleen de winnaar van een onderwerp krijgt Pinkies, op basis van het moment van insturen. Een moeilijk onderwerp staat langer open en levert meer op: 1, 2, 3 en 4 Pinkies in de eerste vier kwartieren, en daarna:
