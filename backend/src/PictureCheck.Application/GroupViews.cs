@@ -131,12 +131,13 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         {
             string? shown = word.Status switch { WordStatus.Won => PhotoStatus.Approved, WordStatus.Fake => PhotoStatus.Fake, _ => null };
             string? photoId = judged.Where(p => p.WordId == word.Id && p.Status == shown).MaxBy(p => p.Created)?.Id;
-            // Afgekeurde foto's staan tussen de reacties, op het moment van het oordeel. De foto op de kaart hoeft er niet nog eens bij.
-            List<object> misses = [];
-            foreach (Photo photo in judged.Where(p => p.WordId == word.Id && p.Id != photoId && p.Status != PhotoStatus.Approved)
+            // Beoordeelde foto's staan tussen de reacties, op het moment van het oordeel.
+            // Een fake-foto die al op de kaart staat, hoeft er niet nog eens bij; de winnende foto wel.
+            List<object> photos = [];
+            foreach (Photo photo in judged.Where(p => p.WordId == word.Id && (p.Status == PhotoStatus.Approved || p.Id != photoId))
                 .OrderBy(p => verdicts.GetValueOrDefault(p.Id, p.Created)).ThenBy(p => p.RowId))
             {
-                misses.Add(new
+                photos.Add(new
                 {
                     photo.Id, photo.WordId, photo.Status, Name = names.GetValueOrDefault(photo.PlayerId),
                     Created = verdicts.GetValueOrDefault(photo.Id, photo.Created),
@@ -148,8 +149,9 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             result.Add(new
             {
                 word.Id, Word = word.Text, word.Created, word.Status, word.Points, PhotoId = photoId,
+                ChooserPoints = await db.ChooserPoints.Where(c => c.WordId == word.Id).Select(c => (int?)c.Points).FirstOrDefaultAsync(),
                 ChosenBy = names.GetValueOrDefault(word.ChosenBy), Winner = word.WinnerId is null ? null : names.GetValueOrDefault(word.WinnerId),
-                Comments = await CommentsOnAsync(word.Id), Misses = misses,
+                Comments = await CommentsOnAsync(word.Id), Photos = photos,
             });
         }
 

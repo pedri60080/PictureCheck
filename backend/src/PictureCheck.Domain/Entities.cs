@@ -119,7 +119,7 @@ public sealed class ChooserPoints
     public int Points { get; init; }
 }
 
-/// <summary>Wanneer een foto is afgekeurd of fake bleek, voor de plek in de chat.</summary>
+/// <summary>Wanneer een foto is goedgekeurd, afgekeurd of fake bleek, voor de plek in de chat.</summary>
 public sealed class Verdict
 {
     public required string PhotoId { get; init; }

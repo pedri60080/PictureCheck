@@ -251,6 +251,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
                 .SetProperty(w => w.Status, WordStatus.Won).SetProperty(w => w.WinnerId, photo.PlayerId).SetProperty(w => w.Points, points));
             await db.Groups.Where(g => g.Id == group.Id).ExecuteUpdateAsync(set => set
                 .SetProperty(g => g.PickerId, photo.PlayerId).SetProperty(g => g.PickerSince, now).SetProperty(g => g.PickerOpen, false));
+            await SaveVerdictAsync(photo.Id);
             await SetStatusAsync(photo.Id, PhotoStatus.Approved);
             await db.Photos.Where(p => p.WordId == word.Id && (p.Status == PhotoStatus.Pending || p.Status == PhotoStatus.Held))
                 .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, PhotoStatus.Late));

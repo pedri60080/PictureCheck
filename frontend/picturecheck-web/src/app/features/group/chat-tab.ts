@@ -12,7 +12,7 @@ import {
 
 import { Api } from '../../core/api';
 import { Language } from '../../core/language';
-import { Chat, ChatWord, Comment, Miss } from '../../core/models';
+import { Chat, ChatWord, ChatPhoto, Comment } from '../../core/models';
 import { Toast } from '../../core/toast';
 import { Photo } from '../../shared/photo';
 import { TocRailComponent } from '../../shared/toc-rail/toc-rail';
@@ -24,7 +24,7 @@ import { Voters } from './voters';
 const PAGE = 20;
 
 type Talk = { id: string; created: number } & (
-  { comment: Comment; miss?: never } | { miss: Miss; comment?: never }
+  { comment: Comment; photo?: never } | { photo: ChatPhoto; comment?: never }
 );
 
 /** Eén doorlopend gesprek: elk onderwerp begint met een kaart, daaronder wat erbij is gezegd. */
@@ -47,7 +47,7 @@ export class ChatTab {
   );
   protected readonly quiet = computed(() => this.words().at(-1)?.talk.length === 0);
   protected readonly icons = {
-    won: '🏆',
+    won: '✅',
     fake: '🚩',
     refused: '🚫',
     expired: '⌛',
@@ -66,6 +66,12 @@ export class ChatTab {
 
   protected result(word: ChatWord): string {
     return this.language.t(`chat.${word.status}`, { name: word.winner, points: word.points });
+  }
+
+  protected startedBy(word: ChatWord): string {
+    // Alleen bij een gewonnen onderwerp deelt de starter in de punten.
+    const points = word.status === 'won' ? word.chooserPoints : null;
+    return this.language.t(points ? 'chat.byPoints' : 'chat.by', { name: word.chosenBy, points });
   }
 
   protected older(): void {
@@ -98,11 +104,11 @@ export class ChatTab {
   }
 }
 
-/** Reacties en afgekeurde foto's door elkaar, op tijd. */
+/** Reacties en beoordeelde foto's door elkaar, op tijd. */
 function talk(word: ChatWord): Talk[] {
   const all: Talk[] = [
     ...word.comments.map((comment) => ({ id: comment.id, created: comment.created, comment })),
-    ...word.misses.map((miss) => ({ id: miss.id, created: miss.created, miss })),
+    ...word.photos.map((photo) => ({ id: photo.id, created: photo.created, photo })),
   ];
   return all.sort((a, b) => a.created - b.created);
 }

@@ -186,9 +186,9 @@ export interface Comment {
   name: string;
 }
 
-export interface Miss {
+export interface ChatPhoto {
   id: string;
-  status: 'rejected' | 'fake';
+  status: 'approved' | 'rejected' | 'fake';
   name: string;
   created: number;
   votes: Vote[];
@@ -203,9 +203,10 @@ export interface ChatWord {
   points: number | null;
   photoId: string | null;
   chosenBy: string | null;
+  chooserPoints: number | null;
   winner: string | null;
   comments: Comment[];
-  misses: Miss[];
+  photos: ChatPhoto[];
 }
 
 export interface Chat {

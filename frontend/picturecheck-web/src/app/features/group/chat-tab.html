@@ -27,13 +27,16 @@
               <span class="pic" aria-hidden="true">{{ icons[word.status] }}</span>
             }
             <div>
-              <h2 [id]="'topic-' + word.id">{{ word.word }}</h2>
-              <p class="muted">
-                {{ result(word) }}
-                @if (word.chosenBy) {
-                  · {{ language.t('chat.by', { name: word.chosenBy }) }}
+              <h2 [id]="'topic-' + word.id">
+                {{ word.word }}
+                @if (word.status === 'won') {
+                  ✅
                 }
-              </p>
+              </h2>
+              <p class="muted">{{ result(word) }}</p>
+              @if (word.chosenBy) {
+                <p class="muted">{{ startedBy(word) }}</p>
+              }
               <p class="muted">{{ language.date(word.created) }}</p>
             </div>
           </div>
@@ -41,23 +44,24 @@
             @if (item.comment) {
               <app-message [comment]="item.comment" />
             } @else {
-              @let miss = item.miss;
-              @let maker = language.t('photo.of', { name: miss.name });
-              @let verdict =
-                language.t(miss.status === 'fake' ? 'verdict.fake' : 'verdict.rejected');
+              @let photo = item.photo;
+              @let maker = language.t('photo.of', { name: photo.name });
+              @let approved = photo.status === 'approved';
+              @let verdict = language.t(approved ? 'chat.approved' : `verdict.${photo.status}`);
               <div class="topic miss">
                 <app-photo
                   [group]="store.id"
-                  [photo]="miss.id"
+                  [photo]="photo.id"
                   kind="pic"
                   [caption]="maker + ', ' + verdict"
                 />
                 <div>
                   <p>
-                    <strong>{{ maker }}</strong>
+                    <strong>{{ word.word }} {{ approved ? '✅' : '❌' }}</strong>
                   </p>
-                  <p class="muted">{{ verdict }}, {{ language.when(miss.created) }}</p>
-                  <app-voters [votes]="miss.votes" [reporters]="miss.reporters" />
+                  <p>{{ maker }}</p>
+                  <p class="muted">{{ verdict }}, {{ language.when(photo.created) }}</p>
+                  <app-voters [votes]="photo.votes" [reporters]="photo.reporters" />
                 </div>
               </div>
             }

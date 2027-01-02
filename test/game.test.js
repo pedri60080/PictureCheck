@@ -75,6 +75,8 @@ try {
   assert.equal(done.canChoose, true);
   assert.equal(done.word, null);
   assert.equal(done.history[0].photoId, second);
+  const judged = (await call(anna, "GET", `${url}/chat`)).body.words.at(-1).photos;
+  assert.deepEqual(judged.map((f) => [f.id, f.status]), [[first, "rejected"], [second, "approved"]], "ook de winnende foto staat in de chat, op volgorde van oordeel");
   const annaId = (await call(anna, "GET", url)).body.me.id;
   // Fake melden na de winst: 2 meldingen nodig, het punt vervalt, en de score komt niet onder 0.
   const report = (who, photo, fake = true) => call(who, "POST", `${url}/photos/${photo}/report`, { fake });
@@ -268,9 +270,9 @@ try {
   assert.deepEqual(talked.comments.map((c) => [c.name, c.text]), [["Bob", "Mooie zwaan!"], ["Cas", "Dank je"]]);
   assert.deepEqual([talked.status, talked.photoId], (({ status, photoId }) => [status, photoId])(past.find((w) => w.id === talked.id)));
   assert.ok(talked.chosenBy && talked.winner);
-  assert.deepEqual(talked.misses.map((f) => [f.id, f.name, f.status, f.votes.map((v) => v.up)]), [[first, "Bob", "rejected", [false]]], "een afgekeurde foto staat in de chat");
-  assert.ok(talked.misses[0].created <= talked.comments[0].created);
-  assert.ok(chat.words.every((w) => w.misses.every((f) => f.id !== w.photoId)), "niet dubbel met de woordkaart");
+  assert.deepEqual(talked.photos.map((f) => [f.id, f.name, f.status, f.votes.map((v) => v.up)]), [[first, "Bob", "rejected", [false]]], "een afgekeurde foto staat in de chat");
+  assert.ok(talked.photos[0].created <= talked.comments[0].created);
+  assert.ok(chat.words.every((w) => w.photos.every((f) => f.status === "approved" || f.id !== w.photoId)), "een fake niet dubbel met de woordkaart");
   const short = (await call(anna, "GET", `${url}/chat?words=1`)).body;
   assert.deepEqual([short.more, short.words.map((w) => w.id)], [chat.words.length > 1, [chat.words.at(-1).id]]);
   assert.equal((await call(randomUUID(), "GET", `${url}/chat`)).status, 403);
