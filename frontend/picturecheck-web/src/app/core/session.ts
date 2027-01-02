@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 
 import { Api } from './api';
 import { Language } from './language';
-import { Account, Config } from './models';
+import { Account, Config, MyGroup } from './models';
 import { Photos } from './photos';
 import { PlayerToken } from './player-token';
 
@@ -46,7 +46,19 @@ export class Session {
   async loggedIn(): Promise<void> {
     this.photos.forget();
     await this.loadAccount();
+    const group = this.router.url.startsWith('/g/') ? undefined : await this.onlyGroup();
     this.changes.update((n) => n + 1);
+    if (group) await this.router.navigate(['/g', group]);
+  }
+
+  /** De groep van wie maar in één groep speelt. */
+  async onlyGroup(): Promise<string | undefined> {
+    try {
+      const mine = await this.api.get<MyGroup[]>('/mine');
+      return mine.length === 1 && mine[0].status === 'active' ? mine[0].id : undefined;
+    } catch {
+      return undefined; // lukt het niet, dan toont Home zelf wat er mis is
+    }
   }
 
   /** Eén naam, in al je groepen. */

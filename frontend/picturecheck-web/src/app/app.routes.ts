@@ -7,9 +7,7 @@ import {
   UrlTree,
 } from '@angular/router';
 
-import { Api } from './core/api';
 import { Language } from './core/language';
-import { MyGroup } from './core/models';
 import { PlayerToken } from './core/player-token';
 import { Session } from './core/session';
 
@@ -29,18 +27,12 @@ function restorePlayer(route: ActivatedRouteSnapshot): UrlTree {
   return inject(Router).parseUrl('/');
 }
 
-/** Wie in één groep speelt, komt bij het openen van de app meteen daar uit. Daarna is Home gewoon te bereiken. */
+/** Wie in één groep speelt, komt bij het openen van de app meteen daar uit, net als na het inloggen. Daarna is Home gewoon te bereiken. */
 async function onlyGroup(): Promise<boolean | UrlTree> {
   const router = inject(Router);
   if (router.navigated) return true;
-  try {
-    const mine = await inject(Api).get<MyGroup[]>('/mine');
-    return mine.length === 1 && mine[0].status === 'active'
-      ? router.createUrlTree(['/g', mine[0].id])
-      : true;
-  } catch {
-    return true; // lukt het niet, dan toont Home zelf wat er mis is
-  }
+  const group = await inject(Session).onlyGroup();
+  return group ? router.createUrlTree(['/g', group]) : true;
 }
 
 const home = () => import('./features/home/home-page').then((m) => m.HomePage);
