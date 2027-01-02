@@ -35,11 +35,13 @@ public partial class TextTests
     {
         string code = Code(Screens, "*.ts", "i18n") + Code(Screens, "*.html", "i18n");
         string[] unused = [.. ScreenTables()["nl"].Keys.Where(key =>
-            !code.Contains($"'{Plural().Replace(key, "")}'") && !code.Contains($"'{key}'") && !(key.StartsWith("chat.") && Results.Contains(key[5..])))];
+            !code.Contains($"'{Plural().Replace(key, "")}'") && !code.Contains($"'{key}'") && !(key.StartsWith("chat.") && Results.Contains(key[5..]))
+            && !(key.StartsWith("admin.code.") && CodeResults.Contains(key[11..])))];
         Assert.Empty(unused);
     }
 
     private static readonly string[] Results = ["won", "fake", "refused", "expired", "open"]; // `chat.${word.status}`
+    private static readonly string[] CodeResults = ["refused", "failed", "bounced", "sent", "used"]; // `admin.code.${request.result}`
 
     [Fact]
     public void Names_and_words_are_never_filled_in() =>
