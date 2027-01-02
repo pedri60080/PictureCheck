@@ -35,7 +35,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
             }
 
             List<Photo> pending = await db.PendingPhotosAsync(word.Id);
-            // Vertrekt er een speler of is een gast lang weg, dan kunnen de meldingen en stemmen die er al liggen ineens genoeg zijn.
+            // Vertrekt er een speler of is iemand lang weg, dan kunnen de meldingen en stemmen die er al liggen ineens genoeg zijn.
             bool faked = false;
             foreach (Photo photo in pending)
             {

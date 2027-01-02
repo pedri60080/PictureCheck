@@ -248,8 +248,8 @@ public sealed class GameTests : IDisposable
     [Theory]
     [InlineData("weg", 1, "approved")] // alleen Anna telt mee
     [InlineData("terug", 2, "pending")] // wie weer kijkt, telt weer mee
-    [InlineData("account", 2, "pending")] // met een account blijf je meetellen
-    public async Task Guests_who_stay_away_for_a_day_do_not_raise_the_number_of_votes(string others, int needed, string status)
+    [InlineData("account", 1, "approved")] // ook met een account
+    public async Task Players_who_stay_away_for_a_day_do_not_raise_the_number_of_votes(string others, int needed, string status)
     {
         TestGroup g = await game.GroupAsync("Anna", "Bob", "Cas", "Dee", "Eva", "Fay");
         Assert.Equal(2, (int)(await g.SeeAsync())["reportsNeeded"]!);
@@ -270,6 +270,7 @@ public sealed class GameTests : IDisposable
         string photo = await g.PhotoAsync("Bob");
         JsonNode seen = await g.SeeAsync();
         Assert.Equal(6, seen["players"]!.AsArray().Count); // ze blijven gewoon in de groep
+        Assert.Equal(others == "terug" ? [] : away, seen["players"]!.AsArray().Where(p => (bool)p!["idle"]!).Select(p => (string)p!["name"]!));
         Assert.Equal(needed, (int)seen["reportsNeeded"]!);
         await g.VoteAsync("Anna", photo);
         Assert.Equal(status, await g.PhotoStatusAsync(photo));

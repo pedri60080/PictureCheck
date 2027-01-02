@@ -177,6 +177,8 @@
   "ranking.wins.one": "{{n}} joc câștigat",
   "ranking.wins.other": "{{n}} de jocuri câștigate",
   "ranking.guest": "invitat",
+  "ranking.idle": "inactiv",
+  "ranking.idleInfo": "Inactiv: nu s-a uitat în grup de 24 de ore. Nu contează la numărul de voturi necesare.",
   "ranking.you": "(tu)",
   "ranking.words": "Teme anterioare",
   "outcome.fake": "{{name}}: falsă! {{points}}, raportată de {{names}}",

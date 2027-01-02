@@ -177,6 +177,8 @@
   "ranking.wins.one": "{{n}} Spiel gewonnen",
   "ranking.wins.other": "{{n}} Spiele gewonnen",
   "ranking.guest": "Gast",
+  "ranking.idle": "inaktiv",
+  "ranking.idleInfo": "Inaktiv: seit 24 Stunden nicht in die Gruppe geschaut. Zählt nicht für die Zahl der nötigen Stimmen.",
   "ranking.you": "(du)",
   "ranking.words": "Frühere Themen",
   "outcome.fake": "{{name}}: Fake! {{points}}, gemeldet von {{names}}",

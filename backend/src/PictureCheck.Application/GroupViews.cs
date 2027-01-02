@@ -98,8 +98,8 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             Rules.Goal,
             Champion = championName is null ? null : new { Id = group.ChampionId, Name = championName, Points = group.ChampionScore }, // van het spel dat net is gewonnen
             Word = open ? await WordAsync(word!, me, group, voters, photos, now) : null,
-            Players = active.Select(PlayerView),
-            Requests = isHost ? players.Where(p => p.Status == PlayerStatus.Pending).Select(PlayerView) : [],
+            Players = active.Select(p => PlayerView(p, !voters.Contains(p.Id))),
+            Requests = isHost ? players.Where(p => p.Status == PlayerStatus.Pending).Select(p => PlayerView(p, idle: false)) : [],
             Photos = photos,
             Attempts = word is null ? [] : await AttemptsAsync(word.Id),
             History = await HistoryAsync(id, me, group),
@@ -178,9 +178,9 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         bool? MyVote, int Reports, bool MyReport, List<string>? Reporters, int Penalty);
 
     // Alleen of er een account achter zit, niet welk.
-    private static object PlayerView(Player p) => new
+    private static object PlayerView(Player p, bool idle) => new
     {
-        p.Id, p.Name, p.Score, p.Wins, p.Status, Guest = !p.TokenHash.StartsWith("account:", StringComparison.Ordinal),
+        p.Id, p.Name, p.Score, p.Wins, p.Status, Guest = !p.TokenHash.StartsWith("account:", StringComparison.Ordinal), Idle = idle,
     };
 
     private async Task<object> WordAsync(Word word, Player me, Group group, List<string> voters, List<PhotoView> photos, long now)
