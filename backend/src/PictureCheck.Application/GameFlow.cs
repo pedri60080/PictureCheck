@@ -335,7 +335,7 @@ public sealed class GameFlow(GameDb db, Notifier notifier, TimeProvider time)
     private async Task CloseWordAsync(string groupId, string wordId, string status)
     {
         await db.Words.Where(w => w.Id == wordId).ExecuteUpdateAsync(set => set.SetProperty(w => w.Status, status));
-        // Wie te lang pokert, is te laat.
+        // Wie te lang wacht met insturen, is te laat.
         await db.Photos.Where(p => p.WordId == wordId && p.Status == PhotoStatus.Held)
             .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, PhotoStatus.Late));
         // De melding over het onderwerp zegt al dat iedereen mag kiezen.

@@ -208,7 +208,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             Blocked = blocked,
             AttemptsLeft = attemptsLeft,
             Rules.RejectedPenalty,
-            Held = held, // alleen de maker weet dat hij pokert
+            Held = held, // alleen de maker weet dat hij nog wacht
             RefusalsNeeded = Rules.RefusalsNeeded(voters.Count(v => v != word.ChosenBy)),
             Refusals = refusals.Count,
             MyRefusal = refusals.Contains(me.Id),

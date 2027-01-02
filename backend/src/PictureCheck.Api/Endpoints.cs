@@ -154,7 +154,7 @@ public static class Endpoints
             return Done;
         });
 
-        // Met ?hold=1 pokert de speler: de foto wordt bewaard en pas later ingestuurd.
+        // Met ?hold=1 wacht de speler nog: de foto wordt bewaard en pas later ingestuurd.
         group.MapPost("/photos", async (string id, string? hold, HttpRequest request, Groups groups) => Results.Json(
             new { id = await groups.AddPhotoAsync(id, hold == "1", () => request.BytesAsync(Rules.MaxPhotoBytes, "photoTooBig")) }, statusCode: 201));
         RouteGroupBuilder photo = group.MapGroup($"/photos/{Id("photoId")}");

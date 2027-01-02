@@ -22,7 +22,7 @@ public static class WordStatus
 public static class PhotoStatus
 {
     public const string Pending = "pending";
-    public const string Held = "held"; // de maker pokert: bewaard, maar nog niet ingestuurd
+    public const string Held = "held"; // de maker wacht nog: bewaard, maar nog niet ingestuurd
     public const string Approved = "approved";
     public const string Rejected = "rejected";
     public const string Fake = "fake";

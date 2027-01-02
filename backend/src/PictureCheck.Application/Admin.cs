@@ -50,7 +50,7 @@ public sealed class Admin(GameDb db, Accounts accounts, Cleanup cleanup)
         bool more = words.Count > size;
         words = [.. words.Take(size)];
         List<string> ids = [.. words.Select(w => w.Id)];
-        // Wie pokert, houdt zijn foto geheim tot hij hem instuurt, ook voor een beheerder die zelf meespeelt.
+        // Wie nog wacht met insturen, houdt zijn foto geheim tot hij hem instuurt, ook voor een beheerder die zelf meespeelt.
         ILookup<string, Photo> photos = (await db.Photos.Where(p => ids.Contains(p.WordId) && p.Status != PhotoStatus.Held)
             .OrderBy(p => p.Created).ThenBy(p => p.RowId).ToListAsync()).ToLookup(p => p.WordId);
         ILookup<string, Comment> comments = (await db.Comments.Where(c => ids.Contains(c.WordId))
