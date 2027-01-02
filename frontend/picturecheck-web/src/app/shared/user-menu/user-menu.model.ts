@@ -21,11 +21,13 @@ export interface UserMenuItem {
   imageUrl?: string;
   /** Opens as a submenu */
   children?: UserMenuItem[];
-  /** The chosen option in a submenu */
+  /** The chosen option in a submenu, or the place where the user is now */
   current?: boolean;
   /** Language of the label, if it differs from the page */
   lang?: string;
   danger?: boolean;
+  /** Belongs to the item above it */
+  indent?: boolean;
 }
 
 export function computeUserInitials(name: string | null | undefined): string {

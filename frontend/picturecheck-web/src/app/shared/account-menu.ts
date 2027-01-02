@@ -1,8 +1,9 @@
-import { Component, computed, inject, resource } from '@angular/core';
+import { Component, computed, inject, resource, signal } from '@angular/core';
 import { Router } from '@angular/router';
 
 import { Api } from '../core/api';
 import { Language } from '../core/language';
+import { MyGroup } from '../core/models';
 import { Session } from '../core/session';
 import { Toast } from '../core/toast';
 import { UserMenuComponent } from './user-menu/user-menu';
@@ -18,6 +19,7 @@ import { UserMenuItem } from './user-menu/user-menu.model';
       [triggerLabel]="language.t('account.title') + ': ' + name()"
       [items]="items()"
       [signOutLabel]="language.t('account.logout')"
+      (opened)="refresh()"
       (signOut)="logout()"
       [footnote]="version.hasValue() ? version.value().version : ''"
     />
@@ -33,10 +35,32 @@ export class AccountMenu {
     loader: () => this.api.get<{ version: string }>('/deploy-version'),
   });
 
+  /** De groepen van deze speler, om snel te wisselen. */
+  private readonly groups = resource({
+    params: () => this.session.changes(),
+    loader: () => this.api.get<MyGroup[]>('/mine'),
+  });
+  private readonly here = signal('');
+
   protected readonly name = computed(() => {
     const { name, email } = this.session.account();
     return name || (email ?? '').split('@')[0];
   });
+
+  private readonly mine = computed<UserMenuItem[]>(() =>
+    (this.groups.hasValue() ? this.groups.value() : []).map(({ id, name }, index, { length }) => {
+      const current = this.here() === `/g/${id}`;
+      return {
+        id,
+        label: name,
+        icon: current ? 'check' : undefined,
+        indent: true,
+        current,
+        dividerAfter: index === length - 1,
+        action: () => void this.router.navigate(['/g', id]),
+      };
+    }),
+  );
 
   protected readonly items = computed<UserMenuItem[]>(() => [
     {
@@ -44,7 +68,9 @@ export class AccountMenu {
       icon: 'group',
       label: this.language.t('home.mine'),
       action: () => void this.router.navigateByUrl('/'),
+      dividerAfter: this.mine().length === 0,
     },
+    ...this.mine(),
     ...(this.session.account().admin
       ? [
           {
@@ -82,6 +108,12 @@ export class AccountMenu {
       action: () => void this.delete(),
     },
   ]);
+
+  /** Bij het openen: waar je nu bent, en groepen waar je intussen bij kwam of uit ging. */
+  protected refresh(): void {
+    this.here.set(this.router.url.split('?')[0]);
+    this.groups.reload();
+  }
 
   protected logout(): void {
     void this.toast.try(() => this.session.logout());

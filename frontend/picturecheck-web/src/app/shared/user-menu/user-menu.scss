@@ -179,6 +179,11 @@ svg {
   color: light-dark(#d0264f, #ff7d99);
 }
 
+/* Zonder icoon staat de tekst even ver naar rechts als met. */
+.user-menu-item-indent .user-menu-item-label:first-child {
+  margin-left: 32px;
+}
+
 [aria-current] {
   background: var(--bg);
 }

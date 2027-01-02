@@ -2,6 +2,7 @@
   type="button"
   class="user-menu-trigger"
   [matMenuTriggerFor]="accountMenu"
+  (menuOpened)="opened.emit()"
   aria-haspopup="menu"
   [attr.aria-label]="triggerLabel() || displayLabel()"
   [disabled]="disabled()"
@@ -68,6 +69,8 @@
         mat-menu-item
         type="button"
         [class.user-menu-item-danger]="item.danger"
+        [class.user-menu-item-indent]="item.indent"
+        [attr.aria-current]="item.current ? 'page' : null"
         [disabled]="!!item.disabled"
         (click)="onItemClick(item)"
       >
