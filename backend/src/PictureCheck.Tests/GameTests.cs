@@ -14,7 +14,7 @@ public sealed class GameTests : IDisposable
     public void Dispose() => game.Dispose();
 
     [Fact]
-    public async Task Poker_pays_what_the_word_is_worth_when_the_photo_is_submitted()
+    public async Task Waiting_pays_what_the_word_is_worth_when_the_photo_is_submitted()
     {
         TestGroup g = await game.GroupAsync("Anna", "Bob", "Cas");
         await g.WordAsync("Anna");

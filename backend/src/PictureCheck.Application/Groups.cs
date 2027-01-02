@@ -222,7 +222,7 @@ public sealed class Groups(
     public async Task<int> AttemptsLeftAsync(string wordId, string playerId) => Math.Max(0, Rules.MaxAttempts - await db.Photos.CountAsync(
         p => p.WordId == wordId && p.PlayerId == playerId && (p.Status == PhotoStatus.Rejected || p.Status == PhotoStatus.Fake)));
 
-    /// <summary>Stuurt een foto in, of bewaart hem als de speler pokert. readPhoto leest de foto pas als hij mag worden ingestuurd.</summary>
+    /// <summary>Stuurt een foto in, of bewaart hem als de speler nog wacht. readPhoto leest de foto pas als hij mag worden ingestuurd.</summary>
     public async Task<string> AddPhotoAsync(string id, bool hold, Func<Task<byte[]>> readPhoto)
     {
         long received = time.Now();

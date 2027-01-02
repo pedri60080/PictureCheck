@@ -14,7 +14,7 @@ Fotospel voor op je telefoon. De spelleider kiest een onderwerp; wie als eerste 
   |---|---|---|---|---|---|---|---|---|
   | Pinkies | 6 | 10 | 15 | 20 | 26 | 33 | 41 | 50 |
 
-- Pokeren: bewaar je foto in de app en stuur hem later in voor meer Pinkies. Alleen jij ziet dat je pokert. Wint een ander eerder of vervalt het onderwerp, dan is je foto niets waard.
+- Wachten: bewaar je foto in de app en stuur hem later in voor meer Pinkies. Alleen jij ziet dat je wacht. Wint een ander eerder of vervalt het onderwerp, dan is je foto niets waard.
 - De eerst ingestuurde foto wordt eerst beoordeeld. Na 2 uur beslist de meerderheid; bij een gelijke stand of zonder stemmen is de foto goedgekeurd. Zoveel stemmen zijn eerder al genoeg:
 
   | Spelers | 2 | 3-4 | 5 | 6-7 | 8 | 9 | 10-11 | 12 | 13 | 14-15 | 16 | 17 | 18-19 | 20 |
@@ -98,7 +98,7 @@ Elke speler heeft één naam, in al zijn groepen. Is die in een groep al bezet, 
 
 ## Beheer
 
-Een beheerder ziet alle gebruikers, groepen, onderwerpen, foto's en chats. Hij kan een hele groep verwijderen, met alle foto's en Pinkies, en verder niets wijzigen. Een foto waarmee iemand pokert blijft ook voor hem geheim. Onder Codeaanvragen ziet hij wie een inlogcode vroeg (adres, tijd, versie en afloop); die regels worden na 7 dagen gewist. Het beheer staat in het gebruikersmenu.
+Een beheerder ziet alle gebruikers, groepen, onderwerpen, foto's en chats. Hij kan een hele groep verwijderen, met alle foto's en Pinkies, en verder niets wijzigen. Een foto die iemand nog bewaart, blijft ook voor hem geheim. Onder Codeaanvragen ziet hij wie een inlogcode vroeg (adres, tijd, versie en afloop); die regels worden na 7 dagen gewist. Het beheer staat in het gebruikersmenu.
 
 - Wie beheerder is, staat in `/data/admin.txt`: één e-mailadres per regel. Een wijziging werkt meteen, zonder herstart.
 - Log in met dat adres, **op het eigen netwerk** (rechtstreeks op de poort van de server). Via Cloudflare bestaat het beheer niet: verzoeken met de header `cf-connecting-ip` krijgen een 404. Zet de app dus niet zonder Cloudflare aan het internet.

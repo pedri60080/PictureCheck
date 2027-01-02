@@ -123,10 +123,10 @@ try {
   assert.deepEqual((await state2()).attempts.map((a) => [a.id, a.status]), [[fake, "fake"]], "fake blijft staan");
   assert.deepEqual(left.map((p) => [p.id, p.inReview]), [[real, true]]);
 
-  // Pokeren: Bob bewaart een foto. Niemand anders ziet die, en insturen telt pas op dat moment.
+  // Wachten: Bob bewaart een foto. Niemand anders ziet die, en insturen telt pas op dat moment.
   const held = (await call(bob, "POST", `${url}/photos?hold=1`, jpeg)).body.id;
   assert.equal((await call(bob, "POST", `${url}/photos`, jpeg)).status, 409, "al een bewaarde foto");
-  assert.ok(!JSON.stringify(await state2()).includes(held), "anderen zien niet dat Bob pokert");
+  assert.ok(!JSON.stringify(await state2()).includes(held), "anderen zien niet dat Bob wacht");
   assert.ok(!JSON.stringify((await state2()).attempts).includes(real), "nog niet beoordeeld");
   assert.equal((await call(anna, "GET", `${url}/photos/${held}`)).status, 404);
   const bobs = (await call(bob, "GET", url)).body;
@@ -166,13 +166,13 @@ try {
   assert.equal((await view(bob)).word.canRefuse, false);
   assert.equal(await refuse(bob), 409, "er wacht een foto op een oordeel");
   await call(anna, "POST", `${url2}/photos/${sent}/vote`, { up: false });
-  const poker = (await call(dirk, "POST", `${url2}/photos?hold=1`, jpeg)).body.id;
+  const kept = (await call(dirk, "POST", `${url2}/photos?hold=1`, jpeg)).body.id;
   assert.equal(await refuse(bob), 200);
   const free = await view(cas);
   assert.deepEqual([free.word, free.race, free.canChoose, free.history[0].status, free.history[0].chooserPoints], [null, { why: "refused", word: "iets" }, true, "refused", -3]);
   assert.equal(free.history[0].refusers.length, 2);
   assert.deepEqual(free.players.map((p) => p.score), [0, 0, 0, 0], "nooit onder 0");
-  assert.equal((await call(dirk, "POST", `${url2}/photos/${poker}/submit`)).status, 409);
+  assert.equal((await call(dirk, "POST", `${url2}/photos/${kept}/submit`)).status, 409);
   assert.equal(await refuse(bob), 409, "al afgekeurd");
   const race = await Promise.all([[anna, "a"], [bob, "b"], [cas, "c"]].map(([who, word]) => choose(who, word)));
   assert.deepEqual(race.sort(), [201, 409, 409], "de eerste wint");
