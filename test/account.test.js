@@ -1,7 +1,7 @@
 // Inloggen met een wachtwoord en met een code per e-mail, tegen de gebouwde server en een nagemaakte mailserver.
 import assert from "node:assert";
 import { randomUUID, createHmac } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -39,7 +39,7 @@ await new Promise((resolve) => smtp.listen(0, "127.0.0.1", resolve));
 
 const state = mkdtempSync(join(tmpdir(), "picturecheck-"));
 const server = startServer({ PORT: "8798", DATA_DIR: state,
-  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port), SMTP_TLS: "false", SMTP_USER: "app@example.com", SMTP_PASS: "aaaa bbbb cccc", RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.from("geheim-voor-de-test").toString("base64") });
+  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port), SMTP_TLS: "false", SMTP_USER: "app@example.com", SMTP_PASS: "aaaa bbbb cccc" });
 const call = async (token, method, path, data, ip = "1.1.1.1", lang = "nl") => {
   const res = await fetch(`http://127.0.0.1:8798/api${path}`, { method, body: data && JSON.stringify(data),
     headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": ip, "x-lang": lang, "content-type": "application/json" } });
@@ -159,9 +159,15 @@ try {
   const dicht = randomUUID(), email = "dicht@example.com";
   const refused = async (token) => (await call(token, "POST", "/login/status", { email })).body.refused;
   assert.equal((await ask(dicht, email, randomUUID())).status, 200);
-  assert.equal(await hook({ type: "email.bounced", data: { to: [email] } }, "verkeerd"), 401);
+  // De sleutel staat in een bestand en werkt zonder herstart.
+  const bounce = { type: "email.bounced", data: { to: [email] } }, keyFile = join(state, "resend-webhook.txt");
+  assert.equal(await hook(bounce), 404, "zonder sleutel bestaat de ingang niet");
+  writeFileSync(keyFile, "whsec_geen-sleutel!");
+  assert.equal(await hook(bounce), 404);
+  writeFileSync(keyFile, `whsec_${Buffer.from("geheim-voor-de-test").toString("base64")}\n`);
+  assert.equal(await hook(bounce, "verkeerd"), 401);
   assert.equal(await refused(dicht), false);
-  assert.equal(await hook({ type: "email.bounced", data: { to: [email] } }), 200);
+  assert.equal(await hook(bounce), 200);
   assert.deepEqual([await refused(dicht), await refused(randomUUID())], [true, false]);
 
   // Account verwijderen: adres en naam weg, groep gaat door met Bob, lege groep verdwijnt.

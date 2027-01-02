@@ -37,3 +37,8 @@ public interface IAdminList
 {
     Task<bool> HasAsync(string email);
 }
+
+public interface IWebhookKey
+{
+    Task<byte[]?> ReadAsync();
+}
