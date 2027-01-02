@@ -1,6 +1,6 @@
 // Inloggen met een wachtwoord en met een code per e-mail, tegen de gebouwde server en een nagemaakte mailserver.
 import assert from "node:assert";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHmac } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -39,7 +39,7 @@ await new Promise((resolve) => smtp.listen(0, "127.0.0.1", resolve));
 
 const state = mkdtempSync(join(tmpdir(), "picturecheck-"));
 const server = startServer({ PORT: "8798", DATA_DIR: state,
-  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port), SMTP_TLS: "false", SMTP_USER: "app@example.com", SMTP_PASS: "aaaa bbbb cccc" });
+  SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.address().port), SMTP_TLS: "false", SMTP_USER: "app@example.com", SMTP_PASS: "aaaa bbbb cccc", RESEND_WEBHOOK_SECRET: "whsec_" + Buffer.from("geheim-voor-de-test").toString("base64") });
 const call = async (token, method, path, data, ip = "1.1.1.1", lang = "nl") => {
   const res = await fetch(`http://127.0.0.1:8798/api${path}`, { method, body: data && JSON.stringify(data),
     headers: { authorization: `Bearer ${token}`, "cf-connecting-ip": ip, "x-lang": lang, "content-type": "application/json" } });
@@ -148,6 +148,21 @@ try {
   const codes = [];
   for (let i = 0; i < 11; i++) codes.push((await ask(randomUUID(), "druk@example.com", `5.5.5.${i}`)).status);
   assert.deepEqual([codes.filter((s) => s === 200).length, codes.at(-1)], [10, 429]);
+
+  // Weigert de mailprovider de mail, dan ziet alleen het aanvragende toestel dat.
+  const hook = async (body, key = "geheim-voor-de-test") => {
+    const id = "msg_1", stamp = String(Math.floor(Date.now() / 1000)), text = JSON.stringify(body);
+    const signature = "v1," + createHmac("sha256", key).update(`${id}.${stamp}.${text}`).digest("base64");
+    return (await fetch("http://127.0.0.1:8798/api/mail/events", { method: "POST", body: text,
+      headers: { "svix-id": id, "svix-timestamp": stamp, "svix-signature": signature } })).status;
+  };
+  const dicht = randomUUID(), email = "dicht@example.com";
+  const refused = async (token) => (await call(token, "POST", "/login/status", { email })).body.refused;
+  assert.equal((await ask(dicht, email, randomUUID())).status, 200);
+  assert.equal(await hook({ type: "email.bounced", data: { to: [email] } }, "verkeerd"), 401);
+  assert.equal(await refused(dicht), false);
+  assert.equal(await hook({ type: "email.bounced", data: { to: [email] } }), 200);
+  assert.deepEqual([await refused(dicht), await refused(randomUUID())], [true, false]);
 
   // Account verwijderen: adres en naam weg, groep gaat door met Bob, lege groep verdwijnt.
   assert.equal((await call(friend, "DELETE", "/account")).status, 401);

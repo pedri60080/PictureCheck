@@ -9,6 +9,9 @@ public sealed class GameOptions
 
     public string? TurnstileSecret { get; init; }
 
+    /// <summary>Ondertekensleutel (whsec_…) van de webhook van Resend; zonder sleutel bestaat die ingang niet.</summary>
+    public string? MailWebhookSecret { get; init; }
+
     public string PushContact { get; init; } = "mailto:beheer@example.com";
 
     public bool TurnstileEnabled => !string.IsNullOrEmpty(TurnstileSiteKey) && !string.IsNullOrEmpty(TurnstileSecret);

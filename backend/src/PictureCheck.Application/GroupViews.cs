@@ -43,12 +43,20 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
     }
 
     /// <summary>Wat iemand met de link mag zien voordat hij meedoet.</summary>
-    public async Task<object> InviteAsync(string id)
+    public async Task<object> InviteAsync(string id, string? code)
     {
         Group group = await db.Groups.FirstOrDefaultAsync(g => g.Id == id) ?? throw new GameException(404, "groupGone");
         string owner = await accounts.IdentityAsync();
         string? status = await db.Players.Where(p => p.GroupId == id && p.TokenHash == owner).Select(p => p.Status).FirstOrDefaultAsync();
-        return new { group.Name, group.IsPublic, Status = status };
+        bool invited = !string.IsNullOrEmpty(code) && code == group.Invite;
+        return new
+        {
+            group.Name, group.IsPublic,
+            // Wie op akkoord wacht en nu de link heeft, krijgt de knop om meteen mee te doen.
+            Status = status == PlayerStatus.Pending && invited ? null : status,
+            NeedsApproval = group.IsPublic && !invited,
+            Expired = !group.IsPublic && group.LinkReset && !invited,
+        };
     }
 
     public async Task<object> GroupAsync(string id)
@@ -78,7 +86,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             Now = now,
             // Voor elke foto gelijk: alle actieve spelers behalve de maker.
             ReportsNeeded = Rules.ReportsNeeded(active.Count - 1),
-            Group = new { Id = id, group.Name, group.IsPublic, group.HostId, group.PickerId },
+            Group = new { Id = id, group.Name, group.IsPublic, group.HostId, group.PickerId, group.Invite },
             Me = new { me.Id, IsHost = isHost, Push = me.Push is not null, (await accounts.CurrentAsync())?.Email },
             CanChoose = !open && Groups.MayChoose(word, group, me, now),
             // Waarom iedereen nu mag kiezen: het onderwerp is afgekeurd of niet gehaald, of wie aan de beurt is wacht te lang.

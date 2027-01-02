@@ -15,7 +15,7 @@ public static class Endpoints
 
     private sealed record NameBody(string? Name);
 
-    private sealed record PlayerBody(string? Player);
+    private sealed record JoinBody(string? Player, string? Code);
 
     private sealed record WordBody(string? Word);
 
@@ -52,6 +52,9 @@ public static class Endpoints
             await accounts.SendCodeAsync((await request.JsonAsync<LoginBody>()).Email);
             return Done;
         });
+        api.MapPost("/login/status", async (HttpRequest request, Accounts accounts) =>
+            new { refused = await accounts.IsMailRefusedAsync((await request.JsonAsync<LoginBody>()).Email) });
+        api.MapPost("/mail/events", MailWebhook.HandleAsync);
         api.MapPost("/login/password", async (HttpRequest request, Accounts accounts) =>
         {
             LoginBody body = await request.JsonAsync<LoginBody>();
@@ -98,10 +101,16 @@ public static class Endpoints
             await groups.DeleteAsync(id);
             return Done;
         });
-        group.MapGet("/invite", (string id, GroupViews views) => views.InviteAsync(id));
+        group.MapGet("/invite", (string id, string? code, GroupViews views) => views.InviteAsync(id, code));
+        group.MapPost("/invite", async (string id, Groups groups) =>
+        {
+            await groups.ResetInviteAsync(id);
+            return Done;
+        });
         group.MapPost("/join", async (string id, HttpRequest request, Groups groups) =>
         {
-            (string status, bool joined) = await groups.JoinAsync(id, (await request.JsonAsync<PlayerBody>()).Player);
+            JoinBody body = await request.JsonAsync<JoinBody>();
+            (string status, bool joined) = await groups.JoinAsync(id, body.Player, body.Code);
             return Results.Json(new { status }, statusCode: joined ? 201 : 200);
         });
         group.MapPost("/leave", async (string id, Groups groups) =>

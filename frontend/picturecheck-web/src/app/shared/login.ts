@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject, signal } from '@angular/core';
 
 import { Api } from '../core/api';
 import { Language } from '../core/language';
@@ -12,8 +12,12 @@ import { singleAction, Toast } from '../core/toast';
   template: `
     <h2>{{ language.t('account.title') }}</h2>
     @if (step.codeFor(); as email) {
-      <p>{{ language.t('account.sent', { email }) }}</p>
-      <form (submit)="$event.preventDefault(); verify(email, code.value, password.value)">
+      @if (refused()) {
+        <p role="alert">⚠️ {{ language.t('account.refused', { email }) }}</p>
+      } @else {
+        <p>{{ language.t('account.sent', { email }) }}</p>
+      }
+      <form [hidden]="refused()" (submit)="$event.preventDefault(); verify(email, code.value, password.value)">
         <input
           #code
           type="text"
@@ -85,6 +89,30 @@ export class Login {
   private readonly api = inject(Api);
   private readonly session = inject(Session);
   private readonly toast = inject(Toast);
+
+  /** De mailprovider heeft de mail met de code geweigerd. */
+  protected readonly refused = signal(false);
+
+  constructor() {
+    // De weigering komt pas even na het versturen binnen, dus een paar minuten navragen.
+    effect((onCleanup) => {
+      const email = this.step.codeFor();
+      this.refused.set(false);
+      if (!email) return;
+      let left = 40;
+      const timer = setInterval(async () => {
+        if (--left === 0) clearInterval(timer);
+        const status = await this.api
+          .post<{ refused: boolean }>('/login/status', { email })
+          .catch(() => null);
+        if (status?.refused && this.step.codeFor() === email) {
+          this.refused.set(true);
+          clearInterval(timer);
+        }
+      }, 3000);
+      onCleanup(() => clearInterval(timer));
+    });
+  }
 
   protected send(email: string): void {
     void this.action.run(async () => {

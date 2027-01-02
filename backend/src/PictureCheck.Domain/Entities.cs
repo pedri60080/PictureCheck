@@ -35,6 +35,10 @@ public sealed class Group
     public required string Id { get; init; }
     public required string Name { get; init; }
     public bool IsPublic { get; init; }
+    /// <summary>De code in de uitnodigingslink; wie hem heeft, doet zonder akkoord mee.</summary>
+    public string? Invite { get; init; }
+    /// <summary>Is de link vernieuwd, dan werkt een link zonder (juiste) code niet meer.</summary>
+    public bool LinkReset { get; init; }
     public required string HostId { get; init; }
     public required string PickerId { get; init; }
     public long PickerSince { get; init; }

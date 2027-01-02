@@ -84,6 +84,25 @@ public sealed partial class Accounts(GameDb db, Caller caller, Guard guard, Memb
         await SetResultAsync(request.Id, "sent");
     }
 
+    /// <summary>Is de laatste code van dit toestel voor dit adres door de mailprovider geweigerd?</summary>
+    public async Task<bool> IsMailRefusedAsync(string? address)
+    {
+        string email = Address(address), device = Device;
+        LoginCode? code = await db.Codes.FirstOrDefaultAsync(c => c.Email == email && c.TokenHash == device);
+        return code is not null && await db.CodeRequests.AnyAsync(c => c.Email == email && c.At == code.Sent && c.Result == "bounced");
+    }
+
+    /// <summary>De mailserver meldt dat de laatste code aan dit adres niet is bezorgd.</summary>
+    public async Task MailRefusedAsync(string? address)
+    {
+        string email = (address ?? "").Trim().ToLowerInvariant();
+        long since = time.Now() - Rules.Day;
+        await db.Database.ExecuteSqlAsync($"""
+            UPDATE code_requests SET result = 'bounced'
+            WHERE id = (SELECT id FROM code_requests WHERE email = {email} AND result = 'sent' AND at > {since} ORDER BY at DESC LIMIT 1)
+            """);
+    }
+
     /// <summary>Logt in met een wachtwoord. Geeft de namen terug van groepen waar dit toestel dubbel meedeed.</summary>
     public async Task<List<string>> LoginAsync(string? address, string? password)
     {

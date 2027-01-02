@@ -21,6 +21,9 @@ import { GroupStore } from './group-store';
           <p>{{ language.t('join.removed') }}</p>
         }
         @default {
+          @if (invite().expired) {
+            <p>{{ language.t('join.expired') }}</p>
+          } @else {
           <h2>{{ language.t('join.title') }}</h2>
           <form (submit)="$event.preventDefault(); join()">
             @if (session.account().name) {
@@ -35,10 +38,11 @@ import { GroupStore } from './group-store';
               />
             }
             <button class="big" [disabled]="account.isLoading()">
-              {{ language.t(invite().isPublic ? 'join.ask' : 'join.title') }}
+              {{ language.t(invite().needsApproval ? 'join.ask' : 'join.title') }}
             </button>
           </form>
           <p class="muted">{{ language.t('admin.notice') }}</p>
+          }
         }
       }
     </section>
@@ -54,6 +58,9 @@ export class Join {
   private readonly player = viewChild<ElementRef<HTMLInputElement>>('playerInput');
 
   protected join(): void {
-    void this.store.post('/join', { player: this.player()?.nativeElement.value });
+    void this.store.post('/join', {
+      player: this.player()?.nativeElement.value,
+      code: this.store.code,
+    });
   }
 }

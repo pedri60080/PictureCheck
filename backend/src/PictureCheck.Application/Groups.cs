@@ -55,7 +55,7 @@ public sealed class Groups(
         {
             await db.TryInsertAsync(new Group
             {
-                Id = groupId, Name = groupName, IsPublic = isPublic, HostId = playerId, PickerId = playerId, PickerSince = now,
+                Id = groupId, Name = groupName, IsPublic = isPublic, Invite = NewInvite(), HostId = playerId, PickerId = playerId, PickerSince = now,
                 Created = now, Active = now, Zone = caller.Zone ?? PlayClock.DefaultZone,
             });
             return await db.TryInsertAsync(new Player
@@ -67,7 +67,7 @@ public sealed class Groups(
         return groupId;
     }
 
-    public async Task<(string Status, bool Joined)> JoinAsync(string id, string? player)
+    public async Task<(string Status, bool Joined)> JoinAsync(string id, string? player, string? code)
     {
         string owner = await accounts.IdentityAsync(), name = await NameAsync(owner, player);
         Group group = await db.Groups.FirstOrDefaultAsync(g => g.Id == id) ?? throw new GameException(404, "groupGone");
@@ -77,19 +77,26 @@ public sealed class Groups(
             throw new GameException(403, "removed");
         }
 
-        if (me is not null && me.Status != PlayerStatus.Left)
+        bool invited = !string.IsNullOrEmpty(code) && code == group.Invite;
+        // Wie op akkoord wacht en daarna de link krijgt, mag meteen naar binnen.
+        if (me is not null && me.Status != PlayerStatus.Left && !(me.Status == PlayerStatus.Pending && invited))
         {
             return (me.Status, false);
         }
 
         await guard.LimitAsync($"join:{await guard.IpKeyAsync()}", Rules.JoinPerIp, "joinLimit");
-        string status = group.IsPublic ? PlayerStatus.Pending : PlayerStatus.Active;
+        if (!group.IsPublic && group.LinkReset && !invited)
+        {
+            throw new GameException(403, "linkExpired");
+        }
+
+        string status = group.IsPublic && !invited ? PlayerStatus.Pending : PlayerStatus.Active;
         if (await db.ActivePlayers(id).CountAsync() >= Rules.MaxPlayers)
         {
             throw new GameException(409, "groupFull");
         }
 
-        if (group.IsPublic && await db.Players.CountAsync(p => p.GroupId == id && p.Status == PlayerStatus.Pending) >= Rules.MaxRequests)
+        if (status == PlayerStatus.Pending && await db.Players.CountAsync(p => p.GroupId == id && p.Status == PlayerStatus.Pending) >= Rules.MaxRequests)
         {
             throw new GameException(409, "tooManyWaiting");
         }
@@ -97,10 +104,10 @@ public sealed class Groups(
         // Wie eerder zelf wegging, komt terug met zijn oude punten, maar sluit achteraan aan.
         await db.Database.ExecuteSqlAsync($"""
             INSERT INTO players (id, group_id, name, token_hash, status, joined) VALUES ({Input.NewId()}, {id}, {await names.FreeAsync(id, name, me?.Id)}, {owner}, {status}, {time.Now()})
-            ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined WHERE status = 'left'
+            ON CONFLICT (group_id, token_hash) DO UPDATE SET name = excluded.name, status = excluded.status, joined = excluded.joined WHERE status IN ('left', 'pending')
             """);
         await names.SetAsync(owner, name);
-        if (group.IsPublic)
+        if (status == PlayerStatus.Pending)
         {
             notifier.Only(group, group.HostId, "wantsIn", new() { ["name"] = name });
         }
@@ -458,6 +465,17 @@ public sealed class Groups(
     }
 
     /// <summary>Opnieuw beginnen: iedereen op 0. Gewonnen spellen blijven staan en een lopend onderwerp gaat mee naar het nieuwe spel.</summary>
+    /// <summary>De spelleider maakt een nieuwe uitnodigingslink; de oude werkt dan niet meer.</summary>
+    public async Task ResetInviteAsync(string id)
+    {
+        await HostAsync(id);
+        string code = NewInvite();
+        await db.Groups.Where(g => g.Id == id)
+            .ExecuteUpdateAsync(set => set.SetProperty(g => g.Invite, code).SetProperty(g => g.LinkReset, true));
+    }
+
+    private static string NewInvite() => System.Security.Cryptography.RandomNumberGenerator.GetHexString(16, true);
+
     public async Task RestartAsync(string id)
     {
         (Player me, Group group) = await HostAsync(id);

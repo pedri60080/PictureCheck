@@ -90,6 +90,16 @@ public static class Schema
                 await db.Database.ExecuteSqlRawAsync("ALTER TABLE comments ADD COLUMN deleted_by TEXT");
             }
 
+            // Toegevoegd na v3.2.4: de code in de uitnodigingslink, ook voor bestaande groepen.
+            int invites = (await db.Database.SqlQuery<int>(
+                $"SELECT COUNT(*) AS Value FROM pragma_table_info('groups') WHERE name = 'invite'").ToListAsync())[0];
+            if (invites == 0)
+            {
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE groups ADD COLUMN invite TEXT");
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE groups ADD COLUMN link_reset INTEGER NOT NULL DEFAULT 0");
+                await db.Database.ExecuteSqlRawAsync("UPDATE groups SET invite = lower(hex(randomblob(8)))");
+            }
+
             return true;
         });
     }

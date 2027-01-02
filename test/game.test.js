@@ -41,6 +41,16 @@ try {
   assert.equal((await call(bob, "POST", `${url}/join`, { player: "Bob" })).body.status, "pending");
   assert.equal((await call(bob, "GET", url)).status, 403, "niet zonder akkoord");
   await call(cas, "POST", `${url}/join`, { player: "Cas" });
+  // Met de link is geen akkoord nodig, en na een nieuwe link werkt de oude niet meer.
+  const { body: closed } = await call(anna, "POST", "/groups", { name: "Dicht", player: "Anna" });
+  const old = (await call(anna, "GET", `/groups/${closed.id}`)).body.group.invite;
+  assert.equal((await call(anna, "POST", `/groups/${closed.id}/invite`)).status, 200);
+  const renewed = (await call(anna, "GET", `/groups/${closed.id}`)).body.group.invite;
+  assert.notEqual(renewed, old);
+  const late = randomUUID();
+  assert.equal((await call(late, "POST", `/groups/${closed.id}/join`, { player: "Laat", code: old })).status, 403);
+  assert.equal((await call(late, "GET", `/groups/${closed.id}/invite?code=${old}`)).body.expired, true);
+  assert.equal((await call(late, "POST", `/groups/${closed.id}/join`, { player: "Laat", code: renewed })).body.status, "active");
   for (const r of (await call(anna, "GET", url)).body.requests)
     assert.equal((await call(anna, "POST", `${url}/players/${r.id}`, { action: "accept" })).status, 200);
 

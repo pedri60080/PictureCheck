@@ -15,6 +15,7 @@
   "error.createLimit": "Tu ne peux plus créer de groupe aujourd'hui.",
   "error.createLimitAll": "Trop de groupes ont été créés aujourd'hui. Réessaie demain.",
   "error.joinLimit": "Trop d'inscriptions aujourd'hui.",
+  "error.linkExpired": "Ce lien ne fonctionne plus.",
   "error.groupGone": "Ce groupe n'existe pas (ou plus).",
   "error.removed": "Tu as été retiré de ce groupe.",
   "error.groupFull": "Ce groupe est complet.",

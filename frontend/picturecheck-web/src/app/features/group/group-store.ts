@@ -15,7 +15,8 @@ export class GroupStore {
   private readonly share = inject(Share);
   private readonly toast = inject(Toast);
 
-  readonly id = inject(ActivatedRoute).snapshot.params['id'] as string;
+  private readonly route = inject(ActivatedRoute);
+  readonly id = this.route.snapshot.params['id'] as string;
   readonly state = signal<GroupState | null>(null);
   /** Voor wie (nog) niet in de groep zit. */
   readonly invite = signal<Invite | null>(null);
@@ -35,6 +36,11 @@ export class GroupStore {
   private snapshot = '';
   private passed = 0;
 
+  /** De code uit de uitnodigingslink, als je daarmee binnenkwam. */
+  get code(): string {
+    return this.route.snapshot.queryParamMap.get('u') ?? '';
+  }
+
   async refresh(): Promise<void> {
     const turn = ++this.asked;
     let state: GroupState | null = null;
@@ -43,7 +49,7 @@ export class GroupStore {
       state = await this.api.get<GroupState>(`/groups/${this.id}`);
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 403) throw error;
-      invite = await this.api.get<Invite>(`/groups/${this.id}/invite`);
+      invite = await this.api.get<Invite>(`/groups/${this.id}/invite?code=${encodeURIComponent(this.code)}`);
     }
     if (turn < this.applied) return; // een later verzoek was al eerder klaar
     this.applied = turn;
@@ -135,7 +141,7 @@ export class GroupStore {
     this.act(() => this.api.sendPhoto(`/groups/${this.id}/photos${hold ? '?hold=1' : ''}`, photo));
 
   get link(): string {
-    return `${location.origin}/#/g/${this.id}`;
+    return `${location.origin}/#/g/${this.id}?u=${this.data().group.invite}`;
   }
 
   shareInvite(): void {

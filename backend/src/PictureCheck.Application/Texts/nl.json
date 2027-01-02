@@ -15,6 +15,7 @@
   "error.createLimit": "Je kunt vandaag geen nieuwe groepen meer maken.",
   "error.createLimitAll": "Vandaag zijn er te veel groepen gemaakt. Probeer het morgen.",
   "error.joinLimit": "Te vaak aangemeld vandaag.",
+  "error.linkExpired": "Deze link werkt niet meer.",
   "error.groupGone": "Deze groep bestaat niet (meer).",
   "error.removed": "Je bent uit deze groep verwijderd.",
   "error.groupFull": "Deze groep is vol.",

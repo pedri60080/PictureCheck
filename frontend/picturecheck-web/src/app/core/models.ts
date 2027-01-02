@@ -21,7 +21,7 @@ export interface AdminOverview {
     id: string;
     email: string;
     at: number;
-    result: 'refused' | 'failed' | 'sent' | 'used';
+    result: 'refused' | 'failed' | 'sent' | 'used' | 'bounced';
     version: string | null;
   }[];
   users: {
@@ -85,6 +85,10 @@ export interface Invite {
   name: string;
   isPublic: boolean;
   status: 'active' | 'pending' | 'removed' | 'left' | null;
+  /** Zonder (juiste) link naar een open groep: de spelleider moet akkoord geven. */
+  needsApproval: boolean;
+  /** De link is vernieuwd en deze werkt niet meer. */
+  expired: boolean;
 }
 
 export interface Player {
@@ -175,7 +179,7 @@ export interface PastWord extends Reportable {
 export interface GroupState {
   now: number;
   reportsNeeded: number;
-  group: { id: string; name: string; isPublic: boolean; hostId: string; pickerId: string };
+  group: { id: string; name: string; isPublic: boolean; hostId: string; pickerId: string; invite: string };
   me: { id: string; isHost: boolean; push: boolean; email: string | null };
   canChoose: boolean;
   race: { why: 'refused' | 'expired' | 'late'; word?: string } | null;

@@ -73,6 +73,10 @@ Een tekst toevoegen doe je in alle zes de talen; de tests controleren dat.
 
 De voorpagina mag in zoekmachines, in het Nederlands. Groepen hebben geen eigen adres dat een zoekmachine ziet (alles achter `#` valt weg) en foto's zijn alleen voor leden. `robots.txt` sluit de lijst met open groepen uit.
 
+## Uitnodigen
+
+De uitnodigingslink bevat een code: wie hem gebruikt, doet zonder akkoord mee, ook bij een open groep. De spelleider kan onder **Settings** een nieuwe link maken; de oude werkt dan niet meer.
+
 ## Accounts (optioneel)
 
 Spelen kan zonder account. Wie zijn groepen en Pinkies wil bewaren of op een ander toestel wil verder spelen, logt in met een e-mailadres en wachtwoord. Het eerste wachtwoord kies je met een code van 6 cijfers die je per e-mail krijgt, en een vergeten wachtwoord vervang je op dezelfde manier. De code werkt 10 minuten, een keer, en alleen op het toestel waar hij is aangevraagd. Wie zijn wachtwoord vervangt, logt daarmee zijn andere toestellen uit. Wachtwoorden worden alleen gehasht bewaard (PBKDF2). Andere spelers zien het adres niet. Een account verwijderen wist het adres en de naam.
@@ -86,6 +90,9 @@ De server verstuurt de mail via SMTP met TLS. Zonder `SMTP_USER` en `SMTP_PASS` 
 | `SMTP_USER` | gebruikersnaam, bij Resend `resend` |
 | `SMTP_PASS` | wachtwoord, bij Resend een API-sleutel |
 | `MAIL_FROM` | afzender, op een domein dat bij de mailserver is goedgekeurd; standaard gelijk aan `SMTP_USER` |
+| `RESEND_WEBHOOK_SECRET` | optioneel: ondertekensleutel (`whsec_…`) van een webhook in Resend |
+
+Weigert de mailprovider van de speler een code, dan ziet hij dat op het inlogscherm. Maak daarvoor in Resend onder **Webhooks** een webhook naar `https://jouw.adres/api/mail/events` met de gebeurtenissen `email.bounced`, `email.suppressed` en `email.failed`, en zet de sleutel in `RESEND_WEBHOOK_SECRET`.
 
 Elke speler heeft één naam, in al zijn groepen. Is die in een groep al bezet, dan komt er daar een cijfer achter.
 

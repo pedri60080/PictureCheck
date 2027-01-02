@@ -27,6 +27,7 @@ builder.Services.AddSingleton(new GameOptions
     CameraRequired = config["CAMERA_REQUIRED"] != "false",
     TurnstileSiteKey = config["TURNSTILE_SITE_KEY"],
     TurnstileSecret = config["TURNSTILE_SECRET"],
+    MailWebhookSecret = config["RESEND_WEBHOOK_SECRET"],
     PushContact = config["PUSH_CONTACT"] is { Length: > 0 } contact ? contact : "mailto:beheer@example.com",
 });
 builder.Services.AddSingleton(TimeProvider.System);

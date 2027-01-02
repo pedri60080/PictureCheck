@@ -52,6 +52,10 @@ export class SettingsTab {
       void this.store.post(`/players/${player.id}`, { action: 'remove' });
   }
 
+  protected resetLink(): void {
+    if (confirm(this.language.t('invite.resetConfirm'))) void this.store.post('/invite');
+  }
+
   protected restart(): void {
     if (confirm(this.language.t('manage.restartConfirm'))) void this.store.post('/restart');
   }

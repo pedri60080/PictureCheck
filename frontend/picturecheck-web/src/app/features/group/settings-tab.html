@@ -16,6 +16,11 @@
   <button class="big" type="button" (click)="store.shareInvite()">
     {{ language.t('invite.button') }}
   </button>
+  @if (data.me.isHost) {
+    <button class="big plain" type="button" (click)="resetLink()">
+      {{ language.t('invite.reset') }}
+    </button>
+  }
   <p class="muted">{{ language.t('admin.notice') }}</p>
 </section>
 

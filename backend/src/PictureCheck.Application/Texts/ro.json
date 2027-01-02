@@ -15,6 +15,7 @@
   "error.createLimit": "Nu mai poți crea grupuri astăzi.",
   "error.createLimitAll": "Astăzi s-au creat prea multe grupuri. Încearcă din nou mâine.",
   "error.joinLimit": "Prea multe încercări de a intra astăzi.",
+  "error.linkExpired": "Linkul nu mai funcționează.",
   "error.groupGone": "Acest grup nu există (sau nu mai există).",
   "error.removed": "Ai fost scos din acest grup.",
   "error.groupFull": "Acest grup este plin.",
