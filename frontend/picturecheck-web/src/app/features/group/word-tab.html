@@ -74,6 +74,11 @@
       <p class="muted center">
         {{ language.t('word.waitingUntil', { time: language.when(time) }) }}
       </p>
+      <p class="center">
+        <strong class="ticking">{{
+          language.countdown(store.playTimeUntil(time, data.anyoneNights))
+        }}</strong>
+      </p>
     }
   </section>
 }

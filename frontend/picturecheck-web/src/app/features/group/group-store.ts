@@ -61,20 +61,25 @@ export class GroupStore {
 
   /** Elke seconde: laat de tijd lopen en haal bij een nieuwe puntenstand of het einde de stand op. */
   tick(): void {
-    const word = this.state()?.word;
-    if (!word) return;
+    const state = this.state();
+    const word = state?.word;
+    // Loopt er geen onderwerp, dan telt het moment waarop iedereen mag kiezen.
+    if (!state || (!word && !state.anyoneAt)) return;
     const now = Date.now() + this.ahead;
     this.now.set(now);
-    const moment = Math.min(word.expires, word.next?.at ?? Infinity);
+    // Ook het vanzelf vallen van een oordeel over een foto.
+    const judged = state.photos.map((photo) => photo.autoAt ?? Infinity);
+    const moment = word
+      ? Math.min(word.expires, word.next?.at ?? Infinity, ...judged)
+      : state.anyoneAt!;
     if (now < moment || this.passed === moment) return;
     this.passed = moment;
     this.refresh().catch(() => {});
   }
 
   /** Speeltijd tot een moment: 's nachts staat de klok stil. */
-  playTimeUntil(at: number): number {
+  playTimeUntil(at: number, nights = this.data().word?.nights ?? []): number {
     const now = this.now();
-    const nights = this.data().word?.nights ?? [];
     return nights.reduce(
       (left, [from, to]) => left - Math.max(0, Math.min(to, at) - Math.max(from, now)),
       at - now,

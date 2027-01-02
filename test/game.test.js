@@ -62,6 +62,9 @@ try {
   assert.equal((await call(anna, "GET", `${url}/photos/${first}`)).status, 200);
   assert.equal((await call(randomUUID(), "GET", `${url}/photos/${first}`)).status, 403);
 
+  const [reviewing, queued] = (await call(anna, "GET", url)).body.photos;
+  assert.ok(reviewing.autoAt > reviewing.created && reviewing.points === 1, "aftellen en waarde bij de foto die beoordeeld wordt");
+  assert.equal(queued.autoAt, null, "in de wachtrij loopt de klok nog niet");
   assert.equal((await call(bob, "POST", `${url}/photos/${first}/vote`, { up: true })).status, 403);
   assert.equal((await call(anna, "POST", `${url}/photos/${second}/vote`, { up: true })).status, 409, "wachtrij");
   // Bobs foto wordt afgekeurd, daarna is Cas aan de beurt.

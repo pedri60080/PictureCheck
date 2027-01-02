@@ -20,6 +20,22 @@ import { Voters } from './voters';
         kind="photo"
         [caption]="language.t('photo.caption', { word: word(), name: name() })"
       />
+      <p class="center">
+        {{
+          language.t('review.info', {
+            time: language.when(p.created),
+            points: language.tn('points', p.points),
+          })
+        }}
+      </p>
+      @if (p.autoAt; as at) {
+        <p class="center">
+          {{ language.t(p.down > p.up ? 'review.autoReject' : 'review.autoApprove') }}
+          <strong class="ticking">{{
+            language.countdown(store.playTimeUntil(at, p.nights))
+          }}</strong>
+        </p>
+      }
       @if (!p.inReview) {
         <p class="muted">{{ language.t('review.queue') }}</p>
       } @else {

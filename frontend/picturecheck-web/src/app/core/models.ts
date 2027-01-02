@@ -131,6 +131,10 @@ export interface PendingPhoto extends Reportable {
   playerId: string;
   created: number;
   inReview: boolean;
+  /** Wanneer het oordeel vanzelf valt; null zolang de foto in de wachtrij staat. */
+  autoAt: number | null;
+  nights: [number, number][];
+  points: number;
   up: number;
   down: number;
   votes: Vote[];
@@ -167,6 +171,7 @@ export interface GroupState {
   canChoose: boolean;
   race: { why: 'refused' | 'expired' | 'late'; word?: string } | null;
   anyoneAt: number | null;
+  anyoneNights: [number, number][];
   night: number | null;
   goal: number;
   champion: { id: string; name: string; points: number } | null;

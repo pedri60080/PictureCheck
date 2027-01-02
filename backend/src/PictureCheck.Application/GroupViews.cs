@@ -72,6 +72,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         bool anyone = !open && group.PickerId != me.Id && GameFlow.AnyoneChooses(word, group, now);
         string? championName = !open && group.ChampionId is not null && (word is null || word.Game < group.Game)
             ? await db.Players.Where(p => p.Id == group.ChampionId).Select(p => p.Name).FirstOrDefaultAsync() : null;
+        long? anyoneAt = open || GameFlow.AnyoneChooses(word, group, now) ? null : PlayClock.AfterPlay(group.PickerSince, Rules.PickTimeout, group.Zone);
         return new
         {
             Now = now,
@@ -82,7 +83,8 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             CanChoose = !open && Groups.MayChoose(word, group, me, now),
             // Waarom iedereen nu mag kiezen: het onderwerp is afgekeurd of niet gehaald, of wie aan de beurt is wacht te lang.
             Race = !open && word?.Status is WordStatus.Refused or WordStatus.Expired ? new Race(word.Status, word.Text) : anyone ? new Race("late", null) : null,
-            AnyoneAt = open || GameFlow.AnyoneChooses(word, group, now) ? (long?)null : PlayClock.AfterPlay(group.PickerSince, Rules.PickTimeout, group.Zone),
+            AnyoneAt = anyoneAt,
+            AnyoneNights = anyoneAt is long until ? PlayClock.NightsBetween(group.PickerSince, until, group.Zone) : [], // dan staat de klok stil
             Night = PlayClock.NightUntil(now, group.Zone),
             Rules.Goal,
             Champion = championName is null ? null : new { Id = group.ChampionId, Name = championName, Points = group.ChampionScore }, // van het spel dat net is gewonnen
@@ -161,7 +163,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
     private sealed record Race(string Why, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Word);
 
     private sealed record PhotoView(
-        string Id, string PlayerId, long Created, bool InReview, long? ReviewAt, int Up, int Down, List<VoteView> Votes,
+        string Id, string PlayerId, long Created, bool InReview, long? ReviewAt, long? AutoAt, List<long[]> Nights, int Points, int Up, int Down, List<VoteView> Votes,
         bool? MyVote, int Reports, bool MyReport, List<string>? Reporters, int Penalty);
 
     private static object PlayerView(Player p) => new { p.Id, p.Name, p.Score, p.Wins, p.Status };
@@ -209,10 +211,14 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             List<VoteView> votes = await VotesAsync(photo.Id);
             List<string> reports = await db.ReportsOnAsync(photo.Id);
             bool reported = reports.Contains(me.Id);
+            int points = GameFlow.Worth(word, photo.Created, group.Zone);
+            // Zonder beslissende stemmen valt het oordeel na deze speeltijd; in de wachtrij loopt de klok nog niet.
+            long? autoAt = photo.ReviewAt is long start ? PlayClock.AfterPlay(start, Rules.AutoApproveAfter, group.Zone) : null;
             views.Add(new PhotoView(photo.Id, photo.PlayerId, photo.Created, InReview: views.Count == 0, photo.ReviewAt,
+                autoAt, autoAt is long end ? PlayClock.NightsBetween(photo.ReviewAt!.Value, end, group.Zone) : [], points,
                 votes.Count(v => v.Up), votes.Count(v => !v.Up), votes, votes.FirstOrDefault(v => v.PlayerId == me.Id)?.Up,
                 reports.Count, reported, reported || photo.PlayerId == me.Id ? reports : null,
-                Rules.PenaltyFor(GameFlow.Worth(word, photo.Created, group.Zone))));
+                Rules.PenaltyFor(points)));
         }
 
         return views;
