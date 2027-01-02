@@ -23,6 +23,7 @@ Fotospel voor op je telefoon. De spelleider kiest een onderwerp; wie als eerste 
   | Onderwerp afkeuren | 1 | 2 | 2 | 3 | 4 | 4 | 5 | 6 | 6 | 7 | 8 | 8 | 9 | 10 |
 
 - Iedereen ziet altijd wie op een foto stemde en wat. Wie nog niet stemde, staat er niet bij. Wie een foto als fake meldde of een onderwerp afkeurde, zie je als je dat zelf ook deed, als maker, of na het oordeel. Verdwijnt er een speler uit de groep, dan tellen zijn stemmen niet meer mee en zijn er minder stemmen nodig, ook voor wat al loopt.
+- Een gast (speler zonder account) die 24 uur niet in de groep keek, telt niet mee voor het aantal stemmen dat nodig is. Kijkt hij weer, dan telt hij meteen weer mee. Stemmen die hij al gaf, blijven gelden. Spelers met een account tellen altijd mee.
 - Een afgekeurde foto kost 3 Pinkies. Per onderwerp heb je 3 pogingen; een fake telt ook als poging. Een score komt nooit onder 0.
 - Afgekeurde en fake foto's blijven zichtbaar tot het volgende onderwerp, en daarna in de chat.
 - Wie het onderwerp koos, speelt die ronde niet mee, maar krijgt de helft van de Pinkies (afgerond naar boven) als iemand het haalt. Haalt niemand het, dan kost dat de kiezer 10 Pinkies.

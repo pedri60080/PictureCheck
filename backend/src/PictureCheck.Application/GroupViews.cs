@@ -67,6 +67,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         List<Player> players = await db.Players.Where(p => p.GroupId == id && p.Status != PlayerStatus.Removed && p.Status != PlayerStatus.Left)
             .OrderByDescending(p => p.Score).ThenBy(p => p.Joined).ThenBy(p => p.RowId).ToListAsync();
         List<Player> active = [.. players.Where(p => p.Status == PlayerStatus.Active)];
+        List<string> voters = await db.Voters(id, now).Select(p => p.Id).ToListAsync();
         Word? word = await db.CurrentWordAsync(id);
         bool open = word?.Status == WordStatus.Open;
         // De nachtrust volgt de tijdzone van de spelleider, maar verandert niet tijdens een onderwerp.
@@ -84,8 +85,8 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         return new
         {
             Now = now,
-            // Voor elke foto gelijk: alle actieve spelers behalve de maker.
-            ReportsNeeded = Rules.ReportsNeeded(active.Count - 1),
+            // Voor elke foto gelijk: iedereen die meetelt, behalve de maker (die stuurde net nog in, dus telt zelf mee).
+            ReportsNeeded = Rules.ReportsNeeded(voters.Count - 1),
             Group = new { Id = id, group.Name, group.IsPublic, group.HostId, group.PickerId, group.Invite },
             Me = new { me.Id, IsHost = isHost, Push = me.Push is not null, (await accounts.CurrentAsync())?.Email },
             CanChoose = !open && Groups.MayChoose(word, group, me, now),
@@ -96,7 +97,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             Night = PlayClock.NightUntil(now, group.Zone),
             Rules.Goal,
             Champion = championName is null ? null : new { Id = group.ChampionId, Name = championName, Points = group.ChampionScore }, // van het spel dat net is gewonnen
-            Word = open ? await WordAsync(word!, me, group, active, photos, now) : null,
+            Word = open ? await WordAsync(word!, me, group, voters, photos, now) : null,
             Players = active.Select(PlayerView),
             Requests = isHost ? players.Where(p => p.Status == PlayerStatus.Pending).Select(PlayerView) : [],
             Photos = photos,
@@ -182,7 +183,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
         p.Id, p.Name, p.Score, p.Wins, p.Status, Guest = !p.TokenHash.StartsWith("account:", StringComparison.Ordinal),
     };
 
-    private async Task<object> WordAsync(Word word, Player me, Group group, List<Player> active, List<PhotoView> photos, long now)
+    private async Task<object> WordAsync(Word word, Player me, Group group, List<string> voters, List<PhotoView> photos, long now)
     {
         long played = PlayClock.PlayTime(word.Created, now, group.Zone);
         int points = Rules.PointsFor(played);
@@ -208,7 +209,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             AttemptsLeft = attemptsLeft,
             Rules.RejectedPenalty,
             Held = held, // alleen de maker weet dat hij pokert
-            RefusalsNeeded = Rules.RefusalsNeeded(active.Count(p => p.Id != word.ChosenBy)),
+            RefusalsNeeded = Rules.RefusalsNeeded(voters.Count(v => v != word.ChosenBy)),
             Refusals = refusals.Count,
             MyRefusal = refusals.Contains(me.Id),
             Refusers = refusals.Contains(me.Id) || mine ? refusals : null,

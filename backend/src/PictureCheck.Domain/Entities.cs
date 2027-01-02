@@ -63,6 +63,8 @@ public sealed class Player
     public int Score { get; init; }
     public string? Push { get; init; }
     public long Joined { get; init; }
+    /// <summary>Wanneer hij de groep voor het laatst open had, op een paar minuten na.</summary>
+    public long Seen { get; init; }
     public int Wins { get; init; }
     public long RowId { get; init; }
 }

@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore;
+using PictureCheck.Application.Data;
 using static PictureCheck.Domain.Rules;
 using static PictureCheck.Tests.Game;
 
@@ -241,6 +243,36 @@ public sealed class GameTests : IDisposable
         await g.VoteAsync("Anna", await g.PhotoAsync("Bob"));
         Assert.NotNull((await g.SeeAsync("Bob"))["night"]); // een andere speler verandert niets
         Assert.Null((await g.SeeAsync("Anna"))["night"]); // zonder onderwerp volgt de nacht de spelleider
+    }
+
+    [Theory]
+    [InlineData("weg", 1, "approved")] // alleen Anna telt mee
+    [InlineData("terug", 2, "pending")] // wie weer kijkt, telt weer mee
+    [InlineData("account", 2, "pending")] // met een account blijf je meetellen
+    public async Task Guests_who_stay_away_for_a_day_do_not_raise_the_number_of_votes(string others, int needed, string status)
+    {
+        TestGroup g = await game.GroupAsync("Anna", "Bob", "Cas", "Dee", "Eva", "Fay");
+        Assert.Equal(2, (int)(await g.SeeAsync())["reportsNeeded"]!);
+        game.Set("2027-01-12T09:30:00+01:00");
+        string[] away = ["Cas", "Dee", "Eva", "Fay"];
+        if (others == "account")
+        {
+            await game.UseAsync<GameDb>(db => db.Players.Where(p => away.Contains(p.Name))
+                .ExecuteUpdateAsync(set => set.SetProperty(p => p.TokenHash, p => "account:" + p.Name)));
+        }
+
+        foreach (string name in others == "terug" ? away : [])
+        {
+            await g.SeeAsync(name);
+        }
+
+        await g.WordAsync("Anna");
+        string photo = await g.PhotoAsync("Bob");
+        JsonNode seen = await g.SeeAsync();
+        Assert.Equal(6, seen["players"]!.AsArray().Count); // ze blijven gewoon in de groep
+        Assert.Equal(needed, (int)seen["reportsNeeded"]!);
+        await g.VoteAsync("Anna", photo);
+        Assert.Equal(status, await g.PhotoStatusAsync(photo));
     }
 
     private static async Task AssertWinsAsync(TestGroup g, int anna, int bob, int cas) =>
