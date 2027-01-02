@@ -63,7 +63,11 @@ public sealed class Admin(GameDb db, Accounts accounts, Cleanup cleanup)
                 w.Id, Word = w.Text, w.Created, w.Status, w.Points,
                 ChosenBy = names.GetValueOrDefault(w.ChosenBy), Winner = w.WinnerId is null ? null : names.GetValueOrDefault(w.WinnerId),
                 Photos = photos[w.Id].Select(p => new { p.Id, p.Status, p.Created, Name = names.GetValueOrDefault(p.PlayerId) }),
-                Comments = comments[w.Id].Select(c => new { c.Id, c.Text, c.Created, Name = names.GetValueOrDefault(c.PlayerId) }),
+                Comments = comments[w.Id].Select(c => new
+                {
+                    c.Id, c.Text, c.Created, Name = names.GetValueOrDefault(c.PlayerId),
+                    DeletedBy = c.DeletedBy is null ? null : names.GetValueOrDefault(c.DeletedBy),
+                }),
             }),
         };
     }

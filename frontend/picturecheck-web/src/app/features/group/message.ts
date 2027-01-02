@@ -8,10 +8,10 @@ import { GroupStore } from './group-store';
   selector: 'app-message',
   template: `
     @let c = comment();
-    <div class="message" [class.own]="own()">
+    <div class="message" [class.own]="own()" [class.deleted]="c.deletedBy">
       <p class="muted">
         {{ own() ? language.when(c.created) : c.name + ', ' + language.when(c.created) }}
-        @if (own() || store.data().me.isHost) {
+        @if (!c.deletedBy && (own() || store.data().me.isHost)) {
           <button
             class="delete"
             type="button"
@@ -22,7 +22,11 @@ import { GroupStore } from './group-store';
           </button>
         }
       </p>
-      <p>{{ c.text }}</p>
+      @if (c.deletedBy; as by) {
+        <p class="muted">{{ language.t('chat.deletedBy', { name: by }) }}</p>
+      } @else {
+        <p>{{ c.text }}</p>
+      }
     </div>
   `,
 })

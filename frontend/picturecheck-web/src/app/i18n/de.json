@@ -165,6 +165,7 @@
   "chat.empty": "Noch keine Kommentare.",
   "chat.write": "Kommentar schreiben",
   "chat.send": "Senden",
+  "chat.deletedBy": "Gelöscht von {{name}}",
   "chat.delete": "Kommentar von {{name}} löschen",
   "chat.deleteConfirm": "Diesen Kommentar löschen?",
   "chat.count": "Kommentare zu {{word}}: {{n}}",

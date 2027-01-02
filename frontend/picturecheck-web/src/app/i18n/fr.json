@@ -165,6 +165,7 @@
   "chat.empty": "Pas encore de réactions.",
   "chat.write": "Écris une réaction",
   "chat.send": "Envoyer",
+  "chat.deletedBy": "Supprimé par {{name}}",
   "chat.delete": "Supprimer la réaction de {{name}}",
   "chat.deleteConfirm": "Supprimer cette réaction ?",
   "chat.count": "Réactions à {{word}} : {{n}}",

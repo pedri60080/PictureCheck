@@ -134,6 +134,10 @@ public sealed class Comment
     public required string PlayerId { get; init; }
     public required string Text { get; init; }
     public long Created { get; init; }
+
+    /// <summary>Wie de reactie heeft verwijderd. De regel blijft staan, de tekst is dan gewist.</summary>
+    public string? DeletedBy { get; init; }
+
     public long RowId { get; init; }
 }
 

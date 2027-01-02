@@ -165,6 +165,7 @@
   "chat.empty": "Încă niciun comentariu.",
   "chat.write": "Scrie un comentariu",
   "chat.send": "Trimite",
+  "chat.deletedBy": "Șters de {{name}}",
   "chat.delete": "Șterge comentariul scris de {{name}}",
   "chat.deleteConfirm": "Ștergi acest comentariu?",
   "chat.count": "Comentarii la {{word}}: {{n}}",

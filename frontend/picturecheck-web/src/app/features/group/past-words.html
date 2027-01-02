@@ -1,0 +1,63 @@
+@let data = store.data();
+
+<!-- Dichtgeklapt is het één regeltje; de lijst en de foto's komen pas bij openklappen. -->
+@if (data.history.length) {
+  <details class="earlier" (toggle)="shown.set($any($event.target).open)">
+    <summary class="muted">{{ language.t('ranking.words') }}</summary>
+    @if (shown()) {
+      <section>
+        @for (word of data.history; track word.id) {
+          @let winner = word.winnerId ? store.nameOf(word.winnerId) : '';
+          <div class="row past">
+            @if (word.photoId) {
+              <app-photo
+                [group]="store.id"
+                [photo]="word.photoId"
+                kind="thumb"
+                [caption]="language.t('photo.caption', { word: word.word, name: winner })"
+              />
+            } @else {
+              <span class="thumb none" aria-hidden="true">🤷</span>
+            }
+            <div>
+              <strong>{{ word.word }}</strong>
+              <p class="muted">
+                {{ store.outcome(word) }}
+                @if (word.chooserPoints; as points) {
+                  <br />{{ language.t('word.chosenBy', { name: store.nameOf(word.chosenBy) }) }}
+                  {{ points > 0 ? '+' : '' }}{{ points }}
+                }
+              </p>
+              <div class="actions">
+                @if (
+                  word.photoId && word.canReport && (word.winnerId !== data.me.id || word.reports)
+                ) {
+                  <app-report-button
+                    [photo]="word.photoId"
+                    [maker]="winner"
+                    [report]="word"
+                    [won]="true"
+                  />
+                }
+                <button
+                  class="small plain"
+                  type="button"
+                  [attr.aria-label]="
+                    language.t('chat.count', { word: word.word, n: word.comments })
+                  "
+                  [attr.aria-expanded]="openThreads().has(word.id)"
+                  (click)="toggle(word.id)"
+                >
+                  💬 {{ word.comments }}
+                </button>
+              </div>
+            </div>
+          </div>
+          @if (openThreads().has(word.id)) {
+            <app-thread [word]="word.id" />
+          }
+        }
+      </section>
+    }
+  </details>
+}

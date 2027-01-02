@@ -11,7 +11,7 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
 
     public sealed record VoteView(string PlayerId, bool Up);
 
-    public sealed record CommentView(string Id, string Text, long Created, string WordId, string PlayerId, string Name);
+    public sealed record CommentView(string Id, string Text, long Created, string WordId, string PlayerId, string Name, string? DeletedBy);
 
     /// <summary>Open groepen, voor de openbare lijst. Alleen naam en aantal spelers.</summary>
     public async Task<object> PublicAsync() => await db.Groups.Where(g => g.IsPublic && db.Players.Any(p => p.GroupId == g.Id && p.Status == PlayerStatus.Active))
@@ -94,6 +94,8 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             Photos = photos,
             Attempts = word is null ? [] : await AttemptsAsync(word.Id),
             History = await HistoryAsync(id, me, group),
+            // Verandert bij het verwijderen van een reactie, zodat iedereen de chat opnieuw laadt.
+            Deleted = await db.Comments.CountAsync(c => c.GroupId == id && c.DeletedBy != null),
         };
     }
 
@@ -278,7 +280,8 @@ public sealed class GroupViews(GameDb db, Caller caller, Accounts accounts, Name
             .OrderByDescending(c => c.Created).ThenByDescending(c => c.RowId).Take(ChatComments)
             .Join(db.Players, c => c.PlayerId, p => p.Id, (c, p) => new { Comment = c, p.Name })
             .OrderBy(x => x.Comment.Created).ThenBy(x => x.Comment.RowId)
-            .Select(x => new CommentView(x.Comment.Id, x.Comment.Text, x.Comment.Created, x.Comment.WordId, x.Comment.PlayerId, x.Name)).ToListAsync();
+            .Select(x => new CommentView(x.Comment.Id, x.Comment.Text, x.Comment.Created, x.Comment.WordId, x.Comment.PlayerId, x.Name,
+                db.Players.Where(p => p.Id == x.Comment.DeletedBy).Select(p => p.Name).FirstOrDefault())).ToListAsync();
         return latest;
     }
 }

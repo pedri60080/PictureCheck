@@ -285,7 +285,7 @@ try {
   assert.equal((await call(bob, "DELETE", `${url}/comments/${fromCas}`)).status, 403);
   assert.equal((await call(anna, "DELETE", `${url}/comments/${fromCas}`)).status, 200);
   assert.equal((await call(bob, "DELETE", `${url}/comments/${list[0].id}`)).status, 200);
-  assert.deepEqual((await call(anna, "GET", talk)).body, []);
+  assert.deepEqual((await call(anna, "GET", talk)).body.map((c) => [c.name, c.text, c.deletedBy]), [["Bob", "", "Bob"], ["Cas", "", "Anna"]], "de regel blijft, de inhoud niet");
 
   // Naam wijzigen geldt in al je groepen. Is de naam in een groep bezet, dan komt er daar een cijfer achter.
   const rename = (who, name) => call(who, "POST", "/name", { name });

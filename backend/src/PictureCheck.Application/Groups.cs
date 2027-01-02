@@ -383,7 +383,9 @@ public sealed class Groups(
             throw new GameException(403, "ownCommentsOnly");
         }
 
-        await db.Comments.Where(c => c.Id == commentId).ExecuteDeleteAsync();
+        // De tekst gaat echt weg; wie hem verwijderde komt op de regel te staan.
+        await db.Comments.Where(c => c.Id == commentId && c.DeletedBy == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(c => c.Text, "").SetProperty(c => c.DeletedBy, me.Id));
     }
 
     public async Task LeaveAsync(string id)

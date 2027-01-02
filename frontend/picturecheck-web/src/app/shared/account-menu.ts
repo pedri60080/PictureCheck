@@ -1,6 +1,7 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, resource } from '@angular/core';
 import { Router } from '@angular/router';
 
+import { Api } from '../core/api';
 import { Language } from '../core/language';
 import { Session } from '../core/session';
 import { Toast } from '../core/toast';
@@ -18,6 +19,7 @@ import { UserMenuItem } from './user-menu/user-menu.model';
       [items]="items()"
       [signOutLabel]="language.t('account.logout')"
       (signOut)="logout()"
+      [footnote]="version.hasValue() ? version.value().version : ''"
     />
   `,
 })
@@ -26,6 +28,10 @@ export class AccountMenu {
   protected readonly session = inject(Session);
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
+  private readonly api = inject(Api);
+  protected readonly version = resource({
+    loader: () => this.api.get<{ version: string }>('/deploy-version'),
+  });
 
   protected readonly name = computed(() => {
     const { name, email } = this.session.account();

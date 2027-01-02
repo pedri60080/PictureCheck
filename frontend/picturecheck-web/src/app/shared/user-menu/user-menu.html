@@ -99,4 +99,8 @@
       <span class="user-menu-item-label">{{ signOutLabel() }}</span>
     </button>
   }
+
+  @if (footnote(); as note) {
+    <div class="user-menu-footnote" role="presentation">{{ note }}</div>
+  }
 </mat-menu>

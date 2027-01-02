@@ -44,7 +44,7 @@ public static class Schema
         "CREATE TABLE IF NOT EXISTS verdicts (photo_id TEXT PRIMARY KEY, at INTEGER NOT NULL)",
         """
         CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, group_id TEXT NOT NULL, word_id TEXT NOT NULL,
-          player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL)
+          player_id TEXT NOT NULL, text TEXT NOT NULL, created INTEGER NOT NULL, deleted_by TEXT)
         """,
         "CREATE INDEX IF NOT EXISTS comments_word ON comments (word_id, created)",
         "CREATE TABLE IF NOT EXISTS names (owner TEXT PRIMARY KEY, name TEXT NOT NULL)",
@@ -79,6 +79,14 @@ public static class Schema
             foreach (string statement in Statements)
             {
                 await db.Database.ExecuteSqlRawAsync(statement);
+            }
+
+            // Toegevoegd na v3.2.1; een bestaande tabel krijgt de kolom erbij.
+            int known = (await db.Database.SqlQuery<int>(
+                $"SELECT COUNT(*) AS Value FROM pragma_table_info('comments') WHERE name = 'deleted_by'").ToListAsync())[0];
+            if (known == 0)
+            {
+                await db.Database.ExecuteSqlRawAsync("ALTER TABLE comments ADD COLUMN deleted_by TEXT");
             }
 
             return true;

@@ -58,7 +58,7 @@ export interface AdminWord {
     created: number;
     name: string;
   }[];
-  comments: { id: string; text: string; created: number; name: string }[];
+  comments: { id: string; text: string; created: number; name: string; deletedBy: string | null }[];
 }
 
 export interface MyGroup {
@@ -189,6 +189,8 @@ export interface Comment {
   created: number;
   playerId: string;
   name: string;
+  /** Naam van wie de reactie verwijderde; de tekst is dan leeg. */
+  deletedBy: string | null;
 }
 
 export interface ChatPhoto {

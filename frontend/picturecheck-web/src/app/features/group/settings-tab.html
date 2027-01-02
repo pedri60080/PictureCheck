@@ -74,3 +74,8 @@
     </button>
   }
 </section>
+
+<!-- Wie is ingelogd, ziet de versie in het gebruikersmenu. -->
+@if (!session.account().email && version.hasValue()) {
+  <p class="muted version">{{ version.value().version }}</p>
+}

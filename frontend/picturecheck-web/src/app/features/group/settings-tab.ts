@@ -23,10 +23,13 @@ export class SettingsTab {
   private readonly api = inject(Api);
   private readonly push = inject(Push);
   private readonly router = inject(Router);
-  private readonly session = inject(Session);
+  protected readonly session = inject(Session);
   private readonly toast = inject(Toast);
 
   protected readonly config = resource({ loader: () => this.session.config() });
+  protected readonly version = resource({
+    loader: () => this.api.get<{ version: string }>('/deploy-version'),
+  });
   protected readonly others = computed(() => {
     const { players, me } = this.store.data();
     return players.filter((player) => player.id !== me.id);

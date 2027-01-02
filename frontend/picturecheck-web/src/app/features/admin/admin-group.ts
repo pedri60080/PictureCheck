@@ -139,7 +139,11 @@ export class AdminGroupPage {
     const t = this.language;
     return [
       { label: t.t('admin.col.name'), value: (comment) => comment.name },
-      { label: t.t('admin.col.comment'), value: (comment) => comment.text },
+      {
+        label: t.t('admin.col.comment'),
+        value: (comment) =>
+          comment.deletedBy ? t.t('chat.deletedBy', { name: comment.deletedBy }) : comment.text,
+      },
       {
         label: t.t('admin.col.time'),
         value: (comment) => comment.created,

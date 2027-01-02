@@ -165,6 +165,7 @@
   "chat.empty": "Nog geen reacties.",
   "chat.write": "Schrijf een reactie",
   "chat.send": "Stuur",
+  "chat.deletedBy": "Verwijderd door {{name}}",
   "chat.delete": "Verwijder reactie van {{name}}",
   "chat.deleteConfirm": "Deze reactie verwijderen?",
   "chat.count": "Reacties op {{word}}: {{n}}",
